@@ -1,0 +1,141 @@
+# Test results
+
+Only results from actual runs are recorded here.
+
+## 24 December 2026, reports and security dashboard
+
+| Check | Result |
+|---|---|
+| Unit and integration tests on PostgreSQL | **255 passed**, 0 failed, in three parallel groups |
+| Production build of the website | Success |
+| Manual browser run of the production build (Chromium, sample data) | Passed, see below |
+
+Browser run: figures and chart from real failed sign-ins and refused requests (copies were spread over earlier days),
+30-day view, chart as table, report by institution and by bank, contents of both CSV downloads, an institution refused
+the security page, 375 px. No critical events occurred, so that colour was not seen on a bar.
+
+Not tested: opening the CSV in Excel, and reports with thousands of receipts.
+
+## 24 December 2026, notifications
+
+| Check | Result |
+|---|---|
+| Unit tests | **60 passed**, 0 failed |
+| Integration tests on PostgreSQL | **180 passed**, 0 failed |
+| Migration `0004` up, down and up again | Passed, no difference from the models |
+| Production build of the website | Success |
+| Manual browser run of the production build (Chromium, sample data) | Passed, see below |
+
+Browser run: a maturity reminder created when the API started, unread counts for three roles, opening a notice,
+mark all as read, 375 px. Approving a release was also tried in the browser for the first time.
+
+Defects found by the tests and fixed: a status moving backwards after a clock change stopped the whole check;
+one failing record would have blocked the rest. Both now have tests.
+
+Not tested: sending through a real mail server, and the check running for days in real time (dates were simulated).
+
+## 24 December 2026, renewals and releases
+
+| Check | Result |
+|---|---|
+| Unit tests | **60 passed**, 0 failed |
+| Integration tests on PostgreSQL | **163 passed**, 0 failed |
+| Migration `0003` up, down and up again | Passed, no difference from the models |
+| Production build of the website | Success |
+| Manual browser run of the production build (Chromium, sample data) | Passed, see below |
+
+Browser run: renewal refused for a used receipt number, corrected and approved, new draft linked to the old
+deposit; refund request refused with a reason and the deposit active again; HTML in a reason shown as text; 375 px.
+
+Defect found and fixed: the dashboard total counted a renewed deposit and its replacement. Now covered by a test.
+The changed dashboard label and hidden "days left" were built but not viewed again in the browser.
+
+Not tested in the browser: approving a release (covered by API tests only).
+
+## 24 December 2026, document reading
+
+| Check | Result |
+|---|---|
+| Unit tests | **60 passed**, 0 failed |
+| Integration tests on PostgreSQL | **138 passed**, 0 failed |
+| Production build of the website | Success |
+| Manual browser run of the production build (Chromium, sample data) | Passed after one fix, see below |
+
+Browser run: an officer reads the sample receipt and sees three planted differences; they are pre-ticked when
+rejecting and warned about when approving; automatic reading after an upload; HTML inside a PDF shown as text; a
+damaged PDF; 375 px width.
+
+Defect found and fixed: the result column was cut off.
+
+Not tested: **photos and scans with a real Tesseract** (only recorded output), receipts from real banks, whose
+layout may differ, and the updated Docker image.
+
+## 24 December 2026, verification module
+
+| Check | Result |
+|---|---|
+| Full API suite | **166 passed**, 0 failed, 0 skipped |
+| Migration `0002` up, down and up again | Passed, no difference from the models |
+| Production build of the website | Success |
+| Manual browser run of the production build (Chromium, sample data) | Passed after fixes, see below |
+
+Browser run: queue, start review, simulated bank reply "differ", reject with a reason, institution sees the
+reason, corrects and resubmits, simulated reply "match", approve, history, 375 px width.
+
+Defects found and fixed: the page went blank after "Start review" because the reviewer had not loaded yet;
+the duplicate hint could hide a matching receipt number behind many matching files; the queue pushed its
+last column out of view.
+
+Not tested in the browser: taking over another officer's review, and the new error page.
+
+## 24 December 2026, website
+
+| Check | Result |
+|---|---|
+| Full API suite, now with dashboard and demo-password tests | **141 passed**, 0 failed, 0 skipped |
+| Production build of the website | Success; `npm audit` reported 0 known vulnerabilities |
+| Manual browser run of the production build (Chromium, sample data) | Passed after fixes, see below |
+
+Browser run: wrong and right password, return to the requested page, start page for four roles, add and
+submit an FDR, field errors, fake PDF refused, HTML in a bank name shown as text, download, create user with
+temporary password, deactivate user, edit institution, own contact details, audit check, session kept after the
+access token expired, browser storage empty, no sideways page scroll at 375 px.
+
+Defects found and fixed: after sign-out, the next user was sent to the previous user's page; the audit table
+pushed its result column out of view.
+
+Not tested: other browsers, screen readers, completing the change-password form in the browser. There are no
+automated frontend tests yet.
+
+## 24 December 2026, modules 1 and 2
+
+Windows 11, Python 3.14.10, PostgreSQL 17.12.
+
+| Check | Result |
+|---|---|
+| Full suite (`python -m pytest tests`) | **138 passed**, 0 failed, 0 skipped, in 45 s |
+| New in module 2: FDR workflow, tenant isolation, uploads, scanner, integrity, limits | 44 passed |
+| Live HTTP check on the test database: create, upload, submit, officer download, other institution refused | As designed |
+| Docker Compose, including the new document volume | **Not run** |
+
+Defect found and fixed: the first run had 3 failures. Submitting an FDR always returned 409, because the
+status was written before the submission date and a database constraint refused it.
+
+## 24 December 2026, module 1
+
+Windows 11, Python 3.14.10, PostgreSQL 17.12, application role without superuser rights.
+
+| Check | Result |
+|---|---|
+| Full suite on PostgreSQL (`python -m pytest tests`) | **94 passed**, 0 failed, 0 skipped, in 32 s |
+| - Unit: JWT attacks, Argon2id, password policy, body limits, headers, public-route list | 33 passed |
+| - Authentication: lockout, rotation, reuse, logout, CSRF, rate limit, parallel guesses | 12 passed |
+| - Access control: role matrix, tenant isolation, mass assignment, injection, races | 32 passed |
+| - Audit and schema: append-only, tamper detection, constraints, migration up and down | 17 passed |
+| Migration `0001` applied to the main database | Success |
+| Demo data seeded, then seeded again | Success; the second run changed nothing |
+| Live API over HTTP with demo accounts | Tenant isolation, role checks, refresh, logout and audit chain behaved as designed |
+| Docker Compose | **Not run.** Docker is not installed |
+
+These are automated tests written by the developer of the code. No vulnerability scan or independent
+penetration test has been done yet.

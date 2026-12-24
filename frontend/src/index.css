@@ -1,0 +1,33 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --color-navy-950: #0a1b33;
+  --color-navy-900: #0f2747;
+  --color-navy-800: #17365f;
+  --color-navy-700: #23497c;
+  --color-navy-200: #b9c9de;
+  --color-brand: #1f66bd;
+  --color-brand-dark: #18529a;
+  --color-ink: #14233a;
+  --color-muted: #56657b;
+  --color-line: #dbe3ed;
+  --color-paper: #f4f7fb;
+}
+
+@layer base {
+  html { color-scheme: light; }
+  body { @apply bg-paper text-ink antialiased; }
+  h1, h2, h3 { text-wrap: balance; }
+  :focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
+  button, select { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  dialog::backdrop { background: rgb(10 27 51 / 0.55); }
+}
+
+@layer components {
+  .input {
+    @apply w-full rounded-md border border-line bg-white px-3 py-2 text-sm text-ink placeholder:text-muted/70;
+  }
+  .input[aria-invalid="true"] { @apply border-red-700; }
+}

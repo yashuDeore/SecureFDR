@@ -1,0 +1,86 @@
+from functools import lru_cache
+from pathlib import Path
+from typing import Literal
+
+from pydantic import SecretStr, model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy import URL
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=REPO_ROOT / ".env", extra="ignore")
+
+    app_env: Literal["development", "test", "production"] = "development"
+
+    db_host: str = "127.0.0.1"
+    db_port: int = 5432
+    db_name: str = "securefdr"
+    db_user: str = "securefdr"
+    db_password: SecretStr
+
+    jwt_secret: SecretStr
+    audit_hmac_key: SecretStr
+
+    access_token_minutes: int = 15
+    session_hours: int = 12
+    login_max_failures: int = 5
+    login_lock_minutes: int = 15
+    cookie_secure: bool = True
+
+    cors_origins: list[str] = ["http://localhost:5173"]
+    allowed_hosts: list[str] = ["localhost", "127.0.0.1"]
+
+    rate_limit_global: int = 300
+    rate_limit_login: int = 10
+    rate_limit_refresh: int = 30
+    rate_limit_upload: int = 20
+    max_body_bytes: int = 1024 * 1024
+    max_upload_bytes: int = 10 * 1024 * 1024
+    storage_dir: Path = REPO_ROOT / "storage"
+
+    tesseract_path: str = ""  # empty: look in the usual places
+    read_timeout_seconds: int = 25
+
+    # Email is off while smtp_host is empty. The connection always uses STARTTLS.
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: SecretStr = SecretStr("")
+    smtp_from: str = "securefdr@example.com"
+
+    seed_password: SecretStr | None = None
+
+    @model_validator(mode="after")
+    def _check_security(self) -> "Settings":
+        jwt, audit = self.jwt_secret.get_secret_value(), self.audit_hmac_key.get_secret_value()
+        if min(len(jwt), len(audit)) < 32:
+            raise ValueError("JWT_SECRET and AUDIT_HMAC_KEY must each be at least 32 characters")
+        if jwt == audit:
+            raise ValueError("JWT_SECRET and AUDIT_HMAC_KEY must differ")
+        if self.app_env == "production":
+            if not self.cookie_secure:
+                raise ValueError("COOKIE_SECURE must be true in production")
+            if "*" in self.cors_origins or "*" in self.allowed_hosts:
+                raise ValueError("Wildcard origins or hosts are not allowed in production")
+        return self
+
+    @property
+    def is_production(self) -> bool:
+        return self.app_env == "production"
+
+    @property
+    def database_url(self) -> URL:
+        return URL.create(
+            "postgresql+pg8000", self.db_user, self.db_password.get_secret_value(),
+            self.db_host, self.db_port, self.db_name,
+        )
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
+
+
+settings = get_settings()

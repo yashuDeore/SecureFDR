@@ -1,0 +1,60 @@
+# Security design
+
+Covers what is implemented now.
+
+| Threat | Control | Code (`backend/app`) |
+|---|---|---|
+| Stolen password database | Argon2id, 64 MiB, 3 passes; rehash when parameters change | `security/passwords.py` |
+| Password guessing | 5 failures lock the account for 15 minutes; 10 logins per minute per IP | `services/auth.py`, `middleware/http.py` |
+| Account enumeration | Same reply for unknown, locked, disabled and wrong password; dummy hash evens out timing | `services/auth.py` |
+| Forged JWT | HS256 only; issuer, audience, type and expiry required | `security/tokens.py` |
+| Stolen refresh token | HttpOnly, SameSite=Strict cookie; single use; reuse ends the session; stored as a hash | `services/auth.py` |
+| CSRF on cookie routes | SameSite=Strict plus an Origin check | `api/auth.py` |
+| BOLA / IDOR | Queries limited to the caller's institution; another tenant's object returns the same 404 as a missing one | `security/dependencies.py` |
+| Broken function-level authorization | `require(permission)` on each route; a test lists every public route | `security/dependencies.py` |
+| Privilege escalation | Nobody changes their own role or status; the last super admin cannot be removed | `services/users.py` |
+| Mass assignment | Unknown fields rejected; separate create, update and role schemas | `schemas/` |
+| SQL injection | SQLAlchemy bound parameters; LIKE wildcards escaped | `api/`, `schemas/common.py` |
+| Data exposure | Response schemas; validation errors omit input; generic 500 with a request ID | `core/errors.py` |
+| Resource exhaustion | 1 MiB body limit, page size limit, rate limits, 15 s statement timeout, hashing cap | `middleware/http.py` |
+| Malicious upload | Extension, declared type and content must agree; 10 MB limit; 20 uploads per minute per IP; **prototype** scanner | `security/files.py` |
+| Large uploads by strangers | The larger body limit applies only with a genuine access token | `middleware/http.py` |
+| Path traversal | Random stored names; the client's file name is only a label | `security/files.py` |
+| Public document links | No static files; each download checks the FDR's institution and is audited | `services/fdr.py` |
+| Altered documents | SHA-256 checked on each download; a mismatch raises a critical event | `services/fdr.py` |
+| Status tampering | Server-side transition table; no status field in any request | `services/workflow.py` |
+| Self-approval | The account that entered an FDR can neither review it nor answer its bank check, even after a role change; a database constraint stops an officer answering their own request | `services/verification.py`, migration `0002` |
+| Self-approved renewal or release | The requester and the account that entered the FDR cannot decide, even after a role change; the database refuses a decision by the requester | `services/requests.py`, migration `0003` |
+| Reading another user's notices | Every query filters on the signed-in user; another user's notice returns 404 | `api/notifications.py` |
+| Leaking details by email | Notices carry the FDR code, institution name and dates, never amounts or receipt numbers; mail uses STARTTLS with certificate checks and is off by default | `services/notifications.py` |
+| Formula injection through a CSV report | Cells that start like a formula get a leading apostrophe; each download is audited with its filters and limited to 10,000 rows | `services/reports.py` |
+| Changing an FDR after the bank confirmed it | FDRs are locked during review; a bank reply counts only for the submission it was asked about | `services/verification.py` |
+| Conflicting decisions | Row lock plus the transition table: one of several simultaneous decisions wins | `services/verification.py` |
+| Excess data for the bank role | The bank desk returns lookup details only, without documents or officer names | `schemas/verification.py` |
+| Hostile file attacks the parser | Files are parsed in a separate process with a 25 s limit and an environment without secrets; at most two at once; 5 pages | `services/reading.py`, `read_worker.py` |
+| Text in a document steering a decision | Fixed patterns only, no AI model; results are hints and a person decides | `services/receipt_text.py` |
+| Token theft by script | Access token kept in memory only; refresh token in an HttpOnly cookie; nothing in browser storage | `frontend/src/services/api.js` |
+| Cross-site scripting | React escapes all output; production builds add a Content-Security-Policy without inline scripts | `frontend/vite.config.js` |
+| Audit tampering | Append-only trigger plus an HMAC hash chain | `services/audit.py`, migration `0001` |
+
+## Known limits
+
+- **The scanner is a prototype, not antivirus.** It matches the EICAR string and active content in
+  uncompressed PDF data. Content in compressed streams is missed. Use ClamAV or similar in production.
+- **The document reader is isolated, not sandboxed.** It runs as the same system user, so an exploited parser
+  could still read files such as `.env`, and it has no memory limit. Production should run it in its own
+  container without network access.
+- **Stored documents are not encrypted** by the application. Rely on disk encryption for now.
+- **Rate limits live in memory.** They reset on restart and are per process. Run one API process, or
+  move them to a shared store. Behind a reverse proxy or Docker's port mapping, all clients can share one IP.
+- **Lockout can be abused** to lock someone else out for 15 minutes. A super admin can unlock the account.
+- **The audit chain cannot show that its newest entries were deleted.** Store `head_hash` elsewhere
+  regularly and compare. Anyone holding both the database and `AUDIT_HMAC_KEY` can rebuild the chain.
+- **The application role owns its tables**, so it could drop the audit trigger. Production should run
+  migrations as a separate owner role.
+- **Changing `AUDIT_HMAC_KEY` invalidates existing entries.** There is no key rotation yet.
+- No multi-factor authentication or self-service password reset yet.
+- Two refreshes at once with the same cookie look like token theft and end the session. The website
+  prevents this with a lock shared between tabs; other API clients must do the same.
+- The CSP is a meta tag, which cannot set `frame-ancestors`. The web server that hosts the production
+  build must send `X-Frame-Options: DENY`.

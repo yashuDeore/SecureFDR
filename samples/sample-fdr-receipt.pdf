@@ -1,0 +1,56 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> >>
+endobj
+4 0 obj
+<< /Length 990 >>
+stream
+1 w 50 380 495 400 re S
+BT /F2 20 Tf 75 735 Td (Fixed Deposit Receipt) Tj ET
+BT /F2 11 Tf 75 712 Td (SAMPLE - NOT A REAL BANK DOCUMENT) Tj ET
+75 698 m 520 698 l S
+BT /F1 12 Tf 75 668 Td (Bank name) Tj ET
+BT /F2 12 Tf 230 668 Td (Example Bank of India) Tj ET
+BT /F1 12 Tf 75 638 Td (Branch) Tj ET
+BT /F2 12 Tf 230 638 Td (Shivajinagar) Tj ET
+BT /F1 12 Tf 75 608 Td (Receipt number) Tj ET
+BT /F2 12 Tf 230 608 Td (SAMPLE/2026/001) Tj ET
+BT /F1 12 Tf 75 578 Td (Deposit amount) Tj ET
+BT /F2 12 Tf 230 578 Td (Rs. 5,00,000) Tj ET
+BT /F1 12 Tf 75 548 Td (Issue date) Tj ET
+BT /F2 12 Tf 230 548 Td (01-12-2026) Tj ET
+BT /F1 12 Tf 75 518 Td (Maturity date) Tj ET
+BT /F2 12 Tf 230 518 Td (01-12-2027) Tj ET
+BT /F1 12 Tf 75 488 Td (Interest rate) Tj ET
+BT /F2 12 Tf 230 488 Td (6.75 % a year) Tj ET
+BT /F1 12 Tf 75 458 Td (Deposited by) Tj ET
+BT /F2 12 Tf 230 458 Td (Demo Institute of Technology, Pune) Tj ET
+BT /F1 9 Tf 75 405 Td (Fictional data for testing the SecureFDR portfolio project.) Tj ET
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+6 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+xref
+0 7
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000251 00000 n 
+0000001292 00000 n 
+0000001362 00000 n 
+trailer
+<< /Size 7 /Root 1 0 R >>
+startxref
+1437
+%%EOF
