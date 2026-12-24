@@ -126,7 +126,8 @@ def test_only_expected_routes_are_public():
     found = [r for r in leaves(app.routes)]
     assert len(found) >= 19
     public = {r.path for r in found if current_principal not in set(calls(r.dependant))}
-    assert public == {"/api/auth/login", "/api/auth/refresh", "/api/auth/logout", "/api/health"}
+    assert public == {"/api/auth/login", "/api/auth/refresh", "/api/auth/logout", "/api/auth/forgot-password",
+                      "/api/auth/reset-password", "/api/health"}
 
 
 def _asgi(path, headers=(), body=b"", method="POST"):

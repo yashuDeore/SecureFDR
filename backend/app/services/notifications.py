@@ -4,12 +4,9 @@ Notices say that something happened, never the details: they may be sent by emai
 Each has a dedupe key that is unique per user, so running a check twice never repeats a notice.
 """
 import logging
-import smtplib
-import ssl
 import uuid
 from collections.abc import Iterable
 from datetime import UTC, datetime, timedelta
-from email.message import EmailMessage
 
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
@@ -18,6 +15,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.models import FdrRecord, Institution, InstitutionUser, Notification, Permission, Role, User
 from app.security.permissions import P
+from app.services import mail
 
 log = logging.getLogger("securefdr")
 
@@ -56,10 +54,7 @@ def send_emails(db: Session) -> int:
     if not ids:
         return 0
     sent = 0
-    with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=20) as smtp:
-        smtp.starttls(context=ssl.create_default_context())
-        if settings.smtp_user:
-            smtp.login(settings.smtp_user, settings.smtp_password.get_secret_value())
+    with mail.server() as smtp:
         for notice_id in ids:
             # Locked and re-read, so two processes cannot both send it.
             row = db.execute(select(Notification, User.email).join(User, User.id == Notification.user_id).where(
@@ -67,10 +62,9 @@ def send_emails(db: Session) -> int:
                 .with_for_update(of=Notification, skip_locked=True)).first()
             if row:
                 notice, address = row
-                mail = EmailMessage()
-                mail["From"], mail["To"], mail["Subject"] = settings.smtp_from, address, f"SecureFDR: {notice.title}"
-                mail.set_content(f"{notice.body}\n\nSign in to see it: {settings.cors_origins[0]}/notifications\n")
-                smtp.send_message(mail)
+                smtp.send_message(mail.message(
+                    address, notice.title,
+                    f"{notice.body}\n\nSign in to see it: {settings.cors_origins[0]}/notifications\n"))
                 notice.emailed_at = datetime.now(UTC)
                 sent += 1
             db.commit()

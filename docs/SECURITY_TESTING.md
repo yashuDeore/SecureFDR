@@ -44,6 +44,10 @@ raise `RATE_LIMIT_LOGIN` in `.env` for scans, but test the default as well.
 | 33 | Another user's notice | Copy a notice id from one account and call `POST /api/notifications/{id}/read` as another | 404, and the notice stays unread | Filter on the signed-in user |
 | 34 | CSV formula injection | Add an FDR with the bank name `=1+1`, download the report and open it in Excel | The cell shows the text `'=1+1`, not 2 | Neutralise the first character in `_cell()` |
 | 35 | Report on another tenant | As an institution, call `GET /api/reports/fdr.csv?institution_id=` with another institution's id | A file with headings only | Go through `visible()` |
+| 36 | Accounts revealed by password reset | Send `POST /api/auth/forgot-password` with a real and an unknown address; compare status, body and time | No difference | Do the work after the reply |
+| 37 | Reset link used twice | Reset a password, then open the same link again | 400 `invalid_link` and a security event | Delete the link when it is used |
+| 38 | Reset link poisoning | Send test 36 with a changed `Host` or `X-Forwarded-Host` header and read the email | The link still points to the configured address | Build links from the configuration |
+| 39 | Switching off the lockout | As super admin, `PUT /api/settings` with `login_max_failures` 1000; repeat valid values as an officer | 422, then 403 | Range checks and `require()` |
 
 For each test, record the date, version, request, response, result and evidence. Only call something a
 vulnerability, or fixed, when your own test shows it.

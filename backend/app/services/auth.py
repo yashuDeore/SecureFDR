@@ -1,18 +1,24 @@
+import logging
 import uuid
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.context import clean, client_ip, user_agent
+from app.core.database import SessionLocal
 from app.core.errors import ApiError
-from app.models import RefreshToken, User
+from app.models import PasswordReset, RefreshToken, User
 from app.models.enums import EventCategory, Outcome, Severity
 from app.security import passwords
 from app.security.dependencies import account_usable
 from app.security.tokens import create_access_token, hash_refresh_token, new_refresh_token
-from app.services import audit, security_events
+from app.services import audit, mail, security_events, system
+
+
+log = logging.getLogger("securefdr")
+RESEND_AFTER = timedelta(minutes=2)
 
 
 def _mask(email: str) -> str:
@@ -37,8 +43,9 @@ def _issue(db: Session, user: User, family_id: uuid.UUID, expires_at: datetime) 
     return raw
 
 
-def login(db: Session, email: str, password: str) -> tuple[str, str, User]:
+def login(db: Session, email: str, password: str) -> tuple[str, str, User, datetime]:
     now = datetime.now(UTC)
+    rules = system.current(db)
     # The row lock makes parallel guesses count one by one.
     user = db.scalar(select(User).where(User.email == email.lower()).with_for_update(of=User))
     password_ok = passwords.verify_password(password, user.password_hash if user else None)
@@ -49,11 +56,11 @@ def login(db: Session, email: str, password: str) -> tuple[str, str, User]:
                   else "wrong_password" if not password_ok else "inactive")
         if reason == "wrong_password":
             user.failed_logins += 1
-            if user.failed_logins >= settings.login_max_failures:
+            if user.failed_logins >= rules.login_max_failures:
                 user.failed_logins = 0
-                user.locked_until = now + timedelta(minutes=settings.login_lock_minutes)
+                user.locked_until = now + timedelta(minutes=rules.login_lock_minutes)
                 security_events.record(db, "login.account_locked", EventCategory.AUTHENTICATION, Severity.HIGH,
-                                       user_id=user.id, detail={"minutes": settings.login_lock_minutes})
+                                       user_id=user.id, detail={"minutes": rules.login_lock_minutes})
         detail = {"reason": reason, "email": _mask(email)}
         security_events.record(db, "login.failed", EventCategory.AUTHENTICATION,
                                Severity.MEDIUM if locked else Severity.LOW,
@@ -67,11 +74,12 @@ def login(db: Session, email: str, password: str) -> tuple[str, str, User]:
     if passwords.needs_rehash(user.password_hash):
         user.password_hash = passwords.hash_password(password)
     session_id = uuid.uuid4()
-    refresh = _issue(db, user, session_id, now + timedelta(hours=settings.session_hours))
+    ends = now + timedelta(hours=rules.session_hours)
+    refresh = _issue(db, user, session_id, ends)
     security_events.record(db, "login.succeeded", EventCategory.AUTHENTICATION, Severity.LOW, user_id=user.id)
     audit.record(db, "auth.login", actor=user, target=("users", user.id))
     db.commit()
-    return create_access_token(user.id, session_id), refresh, user
+    return create_access_token(user.id, session_id), refresh, user, ends
 
 
 def _lock_user(db: Session, user_id: uuid.UUID) -> User:
@@ -92,7 +100,7 @@ def _lock_token(db: Session, raw: str | None) -> RefreshToken | None:
     return db.scalar(select(RefreshToken).where(match))
 
 
-def refresh(db: Session, raw: str | None) -> tuple[str, str]:
+def refresh(db: Session, raw: str | None) -> tuple[str, str, datetime]:
     """Swap a refresh token for a new pair. Each token works once."""
     token = _lock_token(db, raw)
     if token is None:
@@ -116,7 +124,7 @@ def refresh(db: Session, raw: str | None) -> tuple[str, str]:
     # The expiry carries over, so refreshing cannot extend a session past SESSION_HOURS.
     new_raw = _issue(db, user, token.family_id, token.expires_at)
     db.commit()
-    return create_access_token(user.id, token.family_id), new_raw
+    return create_access_token(user.id, token.family_id), new_raw, token.expires_at
 
 
 def revoke_session(db: Session, family_id: uuid.UUID, reason: str) -> None:
@@ -125,7 +133,9 @@ def revoke_session(db: Session, family_id: uuid.UUID, reason: str) -> None:
 
 
 def revoke_user_sessions(db: Session, user_id: uuid.UUID, reason: str) -> None:
+    """Also cancels an open reset link: whatever ended the sessions must not be undone by an old email."""
     db.execute(select(User.id).where(User.id == user_id).with_for_update())
+    db.execute(delete(PasswordReset).where(PasswordReset.user_id == user_id))
     db.execute(update(RefreshToken).where(RefreshToken.user_id == user_id, RefreshToken.revoked_at.is_(None))
                .values(revoked_at=datetime.now(UTC), revoke_reason=reason))
 
@@ -143,11 +153,12 @@ def change_password(db: Session, user: User, current: str, new: str) -> None:
     # Re-read under a lock and count failures, so a stolen session cannot be used to guess the password.
     user = _lock_user(db, user.id)
     now = datetime.now(UTC)
+    rules = system.current(db)
     if (user.locked_until and user.locked_until > now) or not passwords.verify_password(current, user.password_hash):
         user.failed_logins += 1
-        if user.failed_logins >= settings.login_max_failures:
+        if user.failed_logins >= rules.login_max_failures:
             user.failed_logins = 0
-            user.locked_until = now + timedelta(minutes=settings.login_lock_minutes)
+            user.locked_until = now + timedelta(minutes=rules.login_lock_minutes)
             revoke_user_sessions(db, user.id, "locked")
         audit.record(db, "auth.password_change", actor=user, outcome=Outcome.FAILURE, target=("users", user.id))
         db.commit()
@@ -159,4 +170,59 @@ def change_password(db: Session, user: User, current: str, new: str) -> None:
     user.password_hash, user.must_change_password, user.failed_logins = passwords.hash_password(new), False, 0
     revoke_user_sessions(db, user.id, "password_changed")
     audit.record(db, "auth.password_change", actor=user, target=("users", user.id))
+    db.commit()
+
+
+def send_reset_link(email: str) -> None:
+    """Runs after the reply was sent, so neither the reply nor its timing shows whether the account exists."""
+    try:
+        with SessionLocal() as db:
+            _send_reset_link(db, email)
+    except Exception as exc:  # the type is enough; details could contain the link
+        log.error("Password reset email failed: %s", type(exc).__name__)
+
+
+def _send_reset_link(db: Session, email: str) -> None:
+    now = datetime.now(UTC)
+    user = db.scalar(select(User).where(User.email == email.lower()).with_for_update(of=User))
+    if user is None or not account_usable(user):
+        security_events.record(db, "password_reset.unknown", EventCategory.AUTHENTICATION, Severity.LOW,
+                               detail={"email": _mask(email)})
+        db.commit()
+        return
+    open_link = db.get(PasswordReset, user.id)
+    if open_link and open_link.created_at > now - RESEND_AFTER:
+        return  # nobody can be flooded with emails
+    raw = new_refresh_token()
+    db.merge(PasswordReset(user_id=user.id, token_hash=hash_refresh_token(raw), created_at=now,
+                           expires_at=now + timedelta(minutes=settings.reset_link_minutes)))
+    security_events.record(db, "password_reset.requested", EventCategory.AUTHENTICATION, Severity.LOW, user_id=user.id)
+    audit.record(db, "auth.password_reset_request", target=("users", user.id))
+    db.commit()
+    # The address comes from the configuration, never from the request's Host header. The token follows a #,
+    # so browsers do not send it to servers or in the Referer header.
+    link = f"{settings.cors_origins[0]}/reset-password#{raw}"
+    mail.deliver(mail.message(user.email, "Reset your password", (
+        f"Someone asked to reset the password of your SecureFDR account.\n\nChoose a new password here:\n{link}\n\n"
+        f"The link works once, for {settings.reset_link_minutes} minutes. If this was not you, ignore this email.\n")))
+
+
+def reset_password(db: Session, raw: str, new: str) -> None:
+    match = PasswordReset.token_hash == hash_refresh_token(raw)
+    user_id = db.scalar(select(PasswordReset.user_id).where(match))
+    user = _lock_user(db, user_id) if user_id else None
+    link = db.scalar(select(PasswordReset).where(match).execution_options(populate_existing=True)) if user else None
+    if link is None or link.expires_at <= datetime.now(UTC) or not account_usable(user):
+        security_events.record(db, "password_reset.invalid_link", EventCategory.AUTHENTICATION, Severity.MEDIUM,
+                               user_id=user_id)
+        db.commit()
+        raise ApiError(400, "invalid_link", "This link has expired or was already used. Ask for a new one")
+    if problem := passwords.policy_problem(new, user.email):
+        raise ApiError(422, "weak_password", problem)
+    user.password_hash, user.must_change_password = passwords.hash_password(new), False
+    user.failed_logins, user.locked_until = 0, None
+    db.flush()
+    revoke_user_sessions(db, user.id, "password_reset")
+    security_events.record(db, "password_reset.completed", EventCategory.AUTHENTICATION, Severity.LOW, user_id=user.id)
+    audit.record(db, "auth.password_reset", actor=user, target=("users", user.id))
     db.commit()

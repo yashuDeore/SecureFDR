@@ -162,6 +162,8 @@ class RateLimitMiddleware:
             rules.append(("login", settings.rate_limit_login))
         elif scope["path"] == "/api/auth/refresh":
             rules.append(("refresh", settings.rate_limit_refresh))
+        elif scope["path"] in ("/api/auth/forgot-password", "/api/auth/reset-password"):
+            rules.append(("reset", settings.rate_limit_reset))
         elif _is_upload(scope):
             rules.append(("upload", settings.rate_limit_upload))
         for bucket, limit in rules:

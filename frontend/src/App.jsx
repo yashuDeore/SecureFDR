@@ -8,6 +8,7 @@ import AppLayout from "./layouts/AppLayout.jsx";
 import { P, homeFor } from "./layouts/nav.js";
 import ChangePassword from "./pages/ChangePassword.jsx";
 import { ForgotPassword, Login } from "./pages/Login.jsx";
+import ResetPassword from "./pages/ResetPassword.jsx";
 
 const Dashboard = lazy(() => import("./pages/Dashboard.jsx"));
 const FdrList = lazy(() => import("./pages/FdrList.jsx"));
@@ -18,6 +19,7 @@ const BankChecks = lazy(() => import("./pages/BankChecks.jsx"));
 const Notifications = lazy(() => import("./pages/Notifications.jsx"));
 const Reports = lazy(() => import("./pages/Reports.jsx"));
 const SecurityOverview = lazy(() => import("./pages/SecurityOverview.jsx"));
+const Settings = lazy(() => import("./pages/Settings.jsx"));
 const Requests = lazy(() => import("./pages/Requests.jsx"));
 const Institutions = lazy(() => import("./pages/Institutions.jsx"));
 const Users = lazy(() => import("./pages/Users.jsx"));
@@ -45,6 +47,7 @@ export default function App() {
   const location = useLocation();
 
   if (!ready) return <div className="grid min-h-screen place-items-center"><Spinner text="Opening SecureFDR" /></div>;
+  if (location.pathname === "/reset-password") return <ResetPassword />;
   if (!user) {
     return (
       <Routes>
@@ -76,6 +79,7 @@ export default function App() {
           <Route path="/reports" element={page([P.fdrOwn, P.reports], <Reports />)} />
           <Route path="/security" element={page([P.security], <SecurityOverview />)} />
           <Route path="/security/events" element={page([P.security], <SecurityEvents />)} />
+          <Route path="/settings" element={page([P.settings], <Settings />)} />
           <Route path="/notifications" element={<Notifications />} />
           <Route path="/profile" element={<Profile />} />
           <Route path="*" element={<Message title="Page not found">The address may be wrong, or the page may have moved.</Message>} />

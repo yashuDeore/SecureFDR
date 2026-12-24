@@ -21,6 +21,15 @@ class ChangePasswordRequest(RequestModel):
     new_password: Password
 
 
+class ForgotPasswordRequest(RequestModel):
+    email: EmailStr
+
+
+class ResetPasswordRequest(RequestModel):
+    token: Annotated[SecretStr, Field(min_length=20, max_length=200)]
+    new_password: Password
+
+
 class InstitutionRef(ResponseModel):
     id: uuid.UUID
     name: str

@@ -1,11 +1,13 @@
+from datetime import UTC, datetime
 from typing import Annotated
 from urllib.parse import urlsplit
 
-from fastapi import APIRouter, Cookie, Depends, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Cookie, Depends, Request, Response
 
 from app.core.config import settings
 from app.core.errors import ApiError
-from app.schemas.identity import ChangePasswordRequest, LoginRequest, LoginResponse, Me, TokenResponse
+from app.schemas.identity import (ChangePasswordRequest, ForgotPasswordRequest, LoginRequest, LoginResponse, Me,
+                                  ResetPasswordRequest, TokenResponse)
 from app.security.dependencies import Authenticated, Db
 from app.services import auth
 
@@ -23,15 +25,16 @@ def check_origin(request: Request) -> None:
         raise ApiError(403, "bad_origin", "Cross-site request refused")
 
 
-def _set_cookie(response: Response, token: str) -> None:
-    response.set_cookie(COOKIE, token, max_age=settings.session_hours * 3600, **COOKIE_ATTRS)
+def _set_cookie(response: Response, token: str, ends: datetime) -> None:
+    left = max(0, int((ends - datetime.now(UTC)).total_seconds()))
+    response.set_cookie(COOKIE, token, max_age=left, **COOKIE_ATTRS)
 
 
 @router.post("/login", response_model=LoginResponse, dependencies=[Depends(check_origin)])
 def login(body: LoginRequest, response: Response, db: Db):
     """Returns a short-lived access token; the refresh token is set as an HttpOnly cookie."""
-    access, refresh, user = auth.login(db, body.email, body.password.get_secret_value())
-    _set_cookie(response, refresh)
+    access, refresh, user, ends = auth.login(db, body.email, body.password.get_secret_value())
+    _set_cookie(response, refresh, ends)
     return {"access_token": access, "expires_in": settings.access_token_minutes * 60,
             "must_change_password": user.must_change_password}
 
@@ -39,8 +42,8 @@ def login(body: LoginRequest, response: Response, db: Db):
 @router.post("/refresh", response_model=TokenResponse, dependencies=[Depends(check_origin)])
 def refresh(response: Response, db: Db, token: RefreshCookie = None):
     """Rotates the refresh token. Using an old one again ends the whole session."""
-    access, new_token = auth.refresh(db, token)
-    _set_cookie(response, new_token)
+    access, new_token, ends = auth.refresh(db, token)
+    _set_cookie(response, new_token, ends)
     return {"access_token": access, "expires_in": settings.access_token_minutes * 60}
 
 
@@ -65,3 +68,15 @@ def change_password(body: ChangePasswordRequest, response: Response, principal: 
     auth.change_password(db, principal.user, body.current_password.get_secret_value(),
                          body.new_password.get_secret_value())
     response.delete_cookie(COOKIE, **COOKIE_ATTRS)
+
+
+@router.post("/forgot-password", status_code=202)
+def forgot_password(body: ForgotPasswordRequest, tasks: BackgroundTasks) -> None:
+    """Always the same reply, whether or not the account exists."""
+    tasks.add_task(auth.send_reset_link, body.email)
+
+
+@router.post("/reset-password", status_code=204)
+def reset_password(body: ResetPasswordRequest, db: Db):
+    """Uses up the link, unlocks the account and ends every session."""
+    auth.reset_password(db, body.token.get_secret_value(), body.new_password.get_secret_value())

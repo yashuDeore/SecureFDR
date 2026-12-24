@@ -68,13 +68,15 @@ the browser sees one origin. Folders: `pages`, `layouts`, `components`, `hooks`,
 
 `users`, `roles`, `permissions`, `role_permissions`, `institutions`, `institution_users`,
 `refresh_tokens`, `fdr_records`, `fdr_documents`, `fdr_verifications`, `bank_checks`, `fdr_renewals`,
-`release_requests`, `notifications`, `audit_logs`, `security_events`.
+`release_requests`, `notifications`, `audit_logs`, `security_events`,
+`password_resets`, `system_settings`.
 
 ## API so far
 
 | Route | Permission |
 |---|---|
 | `POST /api/auth/login`, `/refresh`, `/logout` | Public |
+| `POST /api/auth/forgot-password`, `/reset-password` | Public, 5 per minute per IP |
 | `GET /api/auth/me`, `POST /api/auth/change-password` | Signed in |
 | `GET /api/institutions`, `/{id}` | `institution:read_own` (own only) or `institution:read_all` |
 | `POST /api/institutions` | `institution:manage` |
@@ -99,6 +101,7 @@ the browser sees one origin. Folders: `pages`, `layouts`, `components`, `hooks`,
 | `GET /api/notifications`, `/unread-count`, `POST /read-all`, `/{id}/read` | Signed in, own notices only |
 | `GET /api/reports/fdr`, `/reports/fdr.csv` | `fdr:read_own` (own figures) or `report:read_all` |
 | `GET /api/security/summary` | `security:read` |
+| `GET /api/settings`, `PUT` | `settings:manage` |
 | `GET /api/dashboard/summary`, `/analytics` | `fdr:read_own` (own figures) or `fdr:read_all` |
 | `GET /api/health` | Public |
 

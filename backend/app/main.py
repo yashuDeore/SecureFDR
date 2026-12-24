@@ -6,7 +6,7 @@ from sqlalchemy import text
 from starlette.middleware.cors import CORSMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from app.api import auth, dashboard, fdr, institutions, monitoring, notifications, reports, requests, users, verification
+from app.api import auth, dashboard, fdr, institutions, monitoring, notifications, reports, requests, settings as system_settings, users, verification
 from app.core import errors
 from app.core.config import settings
 from app.middleware.http import BodyLimitMiddleware, RateLimitMiddleware, RequestContextMiddleware
@@ -41,7 +41,7 @@ app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_cr
                    allow_headers=["Authorization", "Content-Type"], expose_headers=["X-Request-ID", "Retry-After"])
 app.add_middleware(RequestContextMiddleware)
 
-for module in (auth, institutions, users, fdr, verification, requests, notifications, reports, dashboard, monitoring):
+for module in (auth, institutions, users, fdr, verification, requests, notifications, reports, system_settings, dashboard, monitoring):
     app.include_router(module.router)
 
 

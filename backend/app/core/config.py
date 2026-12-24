@@ -24,9 +24,7 @@ class Settings(BaseSettings):
     audit_hmac_key: SecretStr
 
     access_token_minutes: int = 15
-    session_hours: int = 12
-    login_max_failures: int = 5
-    login_lock_minutes: int = 15
+    reset_link_minutes: int = 30
     cookie_secure: bool = True
 
     cors_origins: list[str] = ["http://localhost:5173"]
@@ -35,6 +33,7 @@ class Settings(BaseSettings):
     rate_limit_global: int = 300
     rate_limit_login: int = 10
     rate_limit_refresh: int = 30
+    rate_limit_reset: int = 5
     rate_limit_upload: int = 20
     max_body_bytes: int = 1024 * 1024
     max_upload_bytes: int = 10 * 1024 * 1024

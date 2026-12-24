@@ -34,6 +34,8 @@ def test_role_matrix(client, world):
         ("GET", "/api/audit-logs", None, (403, 403, 200, 403)),
         ("GET", "/api/audit-logs/verify", None, (403, 403, 200, 403)),
         ("GET", "/api/security/events", None, (403, 403, 200, 403)),
+        ("GET", "/api/settings", None, (403, 403, 200, 403)),
+        ("PUT", "/api/settings", {}, (403, 403, 422, 403)),
         ("GET", "/api/security/summary", None, (403, 403, 200, 403)),
         ("GET", "/api/reports/fdr", None, (200, 200, 200, 403)),
         ("GET", "/api/reports/fdr.csv", None, (200, 200, 200, 403)),

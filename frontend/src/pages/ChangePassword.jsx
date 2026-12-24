@@ -5,7 +5,7 @@ import { useForm } from "../hooks/useForm.js";
 import { api } from "../services/api.js";
 import { AuthPage } from "./Login.jsx";
 
-const mismatch = () => Object.assign(new Error(), {
+export const mismatch = () => Object.assign(new Error(), {
   response: { status: 422, data: { error: { fields: [{ field: "body.repeat", message: "The passwords do not match" }] } } },
 });
 

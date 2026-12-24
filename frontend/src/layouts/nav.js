@@ -1,10 +1,10 @@
-import { Building2, ChartColumn, ClipboardCheck, FileText, HandCoins, Landmark, LayoutDashboard, RefreshCw, ScrollText, ShieldAlert, Users } from "lucide-react";
+import { Building2, ChartColumn, ClipboardCheck, FileText, HandCoins, Landmark, LayoutDashboard, RefreshCw, ScrollText, Settings, ShieldAlert, Users } from "lucide-react";
 
 export const P = {
   fdrOwn: "fdr:read_own", fdrAll: "fdr:read_all", fdrCreate: "fdr:create", verify: "fdr:verify", bank: "bank:simulate_check",
   renewalAsk: "renewal:request", renewalDecide: "renewal:decide", releaseAsk: "release:request", releaseDecide: "release:decide",
   instOwn: "institution:read_own", instAll: "institution:read_all", instManage: "institution:manage",
-  users: "user:manage", audit: "audit:read", reports: "report:read_all", security: "security:read",
+  users: "user:manage", audit: "audit:read", settings: "settings:manage", reports: "report:read_all", security: "security:read",
 };
 
 export const NAV = [
@@ -19,6 +19,7 @@ export const NAV = [
   { to: "/users", text: "Users", icon: Users, any: [P.users] },
   { to: "/security", text: "Security monitoring", icon: ShieldAlert, any: [P.security] },
   { to: "/audit-logs", text: "Audit log", icon: ScrollText, any: [P.audit] },
+  { to: "/settings", text: "Settings", icon: Settings, any: [P.settings] },
 ];
 
 export const homeFor = (user) =>

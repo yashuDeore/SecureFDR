@@ -12,8 +12,8 @@ AICTE or any bank, and every bank check in it is simulated.
 | 2. FDR records, submission workflow, secure document upload | Built and tested on PostgreSQL |
 | 3. Verification queue, approve/reject, simulated bank check, document reading | Built and tested on PostgreSQL. Reading photos and scans needs Tesseract and has not been tested with it |
 | 4. Renewals, releases, notifications | Built and tested on PostgreSQL. Email copies are optional and have only been tested against a stand-in mail server |
-| 5. React frontend | Built for the finished modules: sign-in, dashboard, FDRs, documents, verification queue, bank checks, renewals, releases, notifications, reports, institutions, users, security monitoring, audit log, profile |
-| 6. Security charts, reports, settings, full VAPT guide | Security dashboard and CSV reports built and tested. Settings, password reset by email and the full guide are not started |
+| 5. React frontend | Built for the finished modules: sign-in, dashboard, FDRs, documents, verification queue, bank checks, renewals, releases, notifications, reports, institutions, users, security monitoring, audit log, settings, password reset, profile |
+| 6. Security charts, reports, settings, full VAPT guide | Security dashboard, CSV reports, settings and password reset built and tested; reset emails have not been sent through a real mail server. The full guide is not finished |
 
 ## Quick start (Windows)
 
@@ -32,6 +32,9 @@ page asks the officer to compare by eye.
 
 To practise attacking your own copy, run `security-lab.cmd` and follow [the lab](docs/LAB.md). Record your results in
 [the report](docs/VAPT_REPORT.md).
+
+**Forgot password without a mail server:** a development copy saves the message as a text file in the `outbox`
+folder. Open the newest file and copy its link into the browser. Delete old files when you are done.
 
 ## Set up step by step (Windows, PowerShell)
 

@@ -5,8 +5,12 @@ Covers what is implemented now.
 | Threat | Control | Code (`backend/app`) |
 |---|---|---|
 | Stolen password database | Argon2id, 64 MiB, 3 passes; rehash when parameters change | `security/passwords.py` |
-| Password guessing | 5 failures lock the account for 15 minutes; 10 logins per minute per IP | `services/auth.py`, `middleware/http.py` |
+| Password guessing | 5 failures lock the account for 15 minutes (both adjustable); 10 logins per minute per IP | `services/auth.py`, `middleware/http.py` |
 | Account enumeration | Same reply for unknown, locked, disabled and wrong password; dummy hash evens out timing | `services/auth.py` |
+| Accounts revealed by "forgot password" | Same reply for every address; the account is looked up after the reply is sent; one email per account every 2 minutes | `services/auth.py` |
+| Stolen or guessed reset link | 384-bit random token stored only as a hash; works once, for 30 minutes; a newer link, password change, deactivation or role change cancels it; the token follows a `#`, so it stays out of server logs | `services/auth.py` |
+| Reset link pointing to another site | The address comes from the configuration, never from the request | `services/auth.py` |
+| Protections switched off in the settings | Limits checked by the API and by database constraints; each change is audited with old and new values | `services/system.py`, migration `0005` |
 | Forged JWT | HS256 only; issuer, audience, type and expiry required | `security/tokens.py` |
 | Stolen refresh token | HttpOnly, SameSite=Strict cookie; single use; reuse ends the session; stored as a hash | `services/auth.py` |
 | CSRF on cookie routes | SameSite=Strict plus an Origin check | `api/auth.py` |
@@ -47,13 +51,15 @@ Covers what is implemented now.
 - **Stored documents are not encrypted** by the application. Rely on disk encryption for now.
 - **Rate limits live in memory.** They reset on restart and are per process. Run one API process, or
   move them to a shared store. Behind a reverse proxy or Docker's port mapping, all clients can share one IP.
-- **Lockout can be abused** to lock someone else out for 15 minutes. A super admin can unlock the account.
+- **Lockout can be abused** to lock someone else out for a while. A super admin can unlock the account.
 - **The audit chain cannot show that its newest entries were deleted.** Store `head_hash` elsewhere
   regularly and compare. Anyone holding both the database and `AUDIT_HMAC_KEY` can rebuild the chain.
 - **The application role owns its tables**, so it could drop the audit trigger. Production should run
   migrations as a separate owner role.
 - **Changing `AUDIT_HMAC_KEY` invalidates existing entries.** There is no key rotation yet.
-- No multi-factor authentication or self-service password reset yet.
+- No multi-factor authentication yet. Anyone who can read a user's email can reset that user's password.
+- **A development copy without a mail server writes reset links to the `outbox` folder** in plain text. Production
+  never does this; without a mail server it sends nothing.
 - Two refreshes at once with the same cookie look like token theft and end the session. The website
   prevents this with a lock shared between tabs; other API clients must do the same.
 - The CSP is a meta tag, which cannot set `frame-ancestors`. The web server that hosts the production

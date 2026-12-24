@@ -1,10 +1,11 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router";
 
 import { Alert, Button, PasswordField, TextField } from "../components/ui.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useForm } from "../hooks/useForm.js";
 import { Logo } from "../layouts/AppLayout.jsx";
+import { api } from "../services/api.js";
 
 export function AuthPage({ title, children }) {
   useEffect(() => { document.title = `${title} | SecureFDR`; }, [title]);
@@ -41,13 +42,26 @@ export function Login() {
   );
 }
 
-export const ForgotPassword = () => (
-  <AuthPage title="Forgot your password?">
-    <div className="space-y-4 text-sm">
-      <p>A super administrator can reset it for you. Contact them and confirm who you are.</p>
-      <p>They will give you a temporary password. You choose a new one when you next sign in.</p>
-      <p className="text-muted">After 5 wrong passwords an account is locked for 15 minutes. An administrator can unlock it sooner.</p>
-      <Link to="/login" className="inline-block font-semibold text-brand">Back to sign in</Link>
-    </div>
-  </AuthPage>
-);
+export function ForgotPassword() {
+  const [sent, setSent] = useState(false);
+  const form = useForm({ email: "" }, async ({ email }) => {
+    await api.post("/auth/forgot-password", { email: email.trim() });
+    setSent(true);
+  });
+  return (
+    <AuthPage title={sent ? "Check your email" : "Forgot your password?"}>
+      {sent ? (
+        <p role="status" className="text-sm">If an account uses <span className="font-medium [overflow-wrap:anywhere]">{form.values.email}</span>, we sent it a link to choose a new password. The link works once, for 30 minutes.</p>
+      ) : (
+        <form onSubmit={form.onSubmit} className="space-y-4">
+          <Alert>{form.error?.message}</Alert>
+          <p className="text-sm">Enter your email and we'll send you a link to choose a new password.</p>
+          <TextField label="Email" type="email" autoComplete="username" autoFocus {...form.bind("email")} />
+          <Button type="submit" busy={form.busy} className="w-full">Send the link</Button>
+        </form>
+      )}
+      <p className="mt-5 text-sm text-muted">No email? A super administrator can also reset your password.</p>
+      <Link to="/login" className="mt-3 inline-block text-sm font-semibold text-brand">Back to sign in</Link>
+    </AuthPage>
+  );
+}

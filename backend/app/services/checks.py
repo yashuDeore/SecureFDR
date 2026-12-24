@@ -17,12 +17,11 @@ from app.core.database import SessionLocal
 from app.models import FdrRecord
 from app.models.enums import AdminStatus, VerificationStatus
 from app.security.permissions import P
-from app.services import audit, workflow
+from app.services import audit, system, workflow
 from app.services.notifications import holders, notify, send_emails, tell_institution
 
 log = logging.getLogger("securefdr")
 INTERVAL_SECONDS = 600
-WAITING_DAYS = 3
 LIVE = (AdminStatus.ACTIVE, AdminStatus.EXPIRING_SOON, AdminStatus.MATURED)
 OPEN = (VerificationStatus.PENDING_VERIFICATION, VerificationStatus.UNDER_REVIEW)
 
@@ -59,7 +58,8 @@ def run(db: Session, day: date | None = None) -> None:
     day = day or today()
     due = db.scalars(select(FdrRecord.id).where(
         FdrRecord.admin_status.in_(LIVE), FdrRecord.maturity_date <= day + timedelta(workflow.EXPIRING_DAYS))).all()
-    late = datetime.now(UTC) - timedelta(days=WAITING_DAYS)
+    wait = system.current(db).review_reminder_days
+    late = datetime.now(UTC) - timedelta(days=wait)
     waiting = db.scalars(select(FdrRecord.id).where(
         FdrRecord.verification_status.in_(OPEN), FdrRecord.submitted_at < late)).all()
     db.commit()
@@ -72,7 +72,7 @@ def run(db: Session, day: date | None = None) -> None:
     def late_review(fdr: FdrRecord) -> None:
         if fdr.verification_status in OPEN and fdr.submitted_at < late:
             notify(db, holders(db, P.FDR_VERIFY), "waiting", f"{fdr.id}:{fdr.submitted_at.isoformat()}",
-                   f"{fdr.fdr_code} is still waiting", f"It was submitted more than {WAITING_DAYS} days ago.", fdr)
+                   f"{fdr.fdr_code} is still waiting", f"It was submitted more than {wait} {'day' if wait == 1 else 'days'} ago.", fdr)
 
     _each(db, due, maturity)
     _each(db, waiting, late_review)

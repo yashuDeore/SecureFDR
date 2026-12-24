@@ -38,6 +38,9 @@ const NAMES = {
   "login.failed": "Failed sign-in", "login.succeeded": "Signed in", "login.account_locked": "Account locked",
   "access.cross_tenant": "Tried another institution's data", "access.function_denied": "Tried a forbidden action",
   "session.refresh_reuse": "Sign-in token reused", "token.invalid": "Invalid sign-in token",
+  "password_reset.requested": "Password reset requested", "password_reset.completed": "Password reset",
+  "password_reset.unknown": "Password reset for an unknown account", "password_reset.invalid_link": "Invalid password reset link",
+  "settings.update": "Settings changed",
   "document.rejected": "Upload refused", "document.integrity_failure": "Document was altered",
 };
 export const label = (code) => NAMES[code] ?? (code ? code.replace(/[_.]/g, " ").replace(/^./, (c) => c.toUpperCase()) : "");

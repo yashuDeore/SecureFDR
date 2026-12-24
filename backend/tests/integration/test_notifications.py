@@ -8,7 +8,7 @@ from sqlalchemy import select
 from app.core.clock import today
 from app.models import FdrRecord, Notification
 from app.models.enums import AdminStatus, VerificationStatus
-from app.services import checks, notifications
+from app.services import checks, mail, notifications
 
 from .conftest import audits, sign_in
 from .test_fdr import new, upload
@@ -156,7 +156,7 @@ class FakeSmtp:
 
 
 def test_email_is_optional_encrypted_and_sent_once(db, case, monkeypatch):
-    monkeypatch.setattr(notifications.smtplib, "SMTP", FakeSmtp)
+    monkeypatch.setattr(mail.smtplib, "SMTP", FakeSmtp)
     assert notifications.send_emails(db) == 0  # off by default
     for name, value in (("smtp_host", "mail.test"), ("smtp_user", "u"), ("smtp_password", SecretStr("p"))):
         monkeypatch.setattr(notifications.settings, name, value)

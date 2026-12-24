@@ -2,6 +2,21 @@
 
 Only results from actual runs are recorded here.
 
+## 25 December 2026, password reset and settings
+
+| Check | Result |
+|---|---|
+| Unit and integration tests on PostgreSQL | **273 passed**, 0 failed. The first run had one failure: the list of public routes did not yet name the two new ones |
+| Migration `0005` down and up again | Passed, no difference from the models |
+| Production build of the website | Success |
+| Manual browser run of the production build (Chromium, sample data) | Passed, see below |
+
+Browser run: the same reply for a real and an unknown address, only the real one got a message; mismatched passwords
+refused; reset, old password refused, new one accepted; the used link refused; a setting changed and shown in the
+audit log; the settings page hidden from an institution; 375 px.
+
+Not tested: sending through a real mail server. Reply times were not measured.
+
 ## 24 December 2026, reports and security dashboard
 
 | Check | Result |
