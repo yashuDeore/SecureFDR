@@ -4,6 +4,9 @@ A web application where colleges submit their fixed deposit receipts (FDRs) as s
 verify, renew and release them. It is built as an application security project: each protection is
 documented with the threat it answers and a test case you can repeat.
 
+**[Open the live demo](https://securefdr.onrender.com)** (it sleeps when nobody uses it, so the first visit can take a
+minute; signing in needs a demo account)
+
 **React · FastAPI · PostgreSQL · 304 automated server tests**
 
 > Portfolio project based on the AICTE problem statement "Streamline of Security Deposit/FDR Portal". It is not
