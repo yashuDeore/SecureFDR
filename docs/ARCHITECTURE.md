@@ -36,7 +36,7 @@ the browser sees one origin. Folders: `pages`, `layouts`, `components`, `hooks`,
   the simulated bank confirms it. Approval requires a matching bank reply for the *current* submission;
   rejection never does. No real bank is contacted.
 - **The deposit status is set at approval** from the maturity date (90 days or less is "expiring soon").
-  It does not move with time yet; the daily job belongs to module 4.
+  A regular check then moves it forward, see below.
 - **A renewal creates a new FDR.** Approval marks the old deposit "renewed" and creates a draft with the new
   details, linked by `fdr_renewals.new_fdr_id`. The draft needs its own receipt and the full verification, so
   a renewal cannot bring in unverified money.
