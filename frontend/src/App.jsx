@@ -9,6 +9,7 @@ import { P, homeFor } from "./layouts/nav.js";
 import ChangePassword from "./pages/ChangePassword.jsx";
 import { ForgotPassword, Login } from "./pages/Login.jsx";
 import ResetPassword from "./pages/ResetPassword.jsx";
+import SetUpTwoStep from "./pages/SetUpTwoStep.jsx";
 
 const Dashboard = lazy(() => import("./pages/Dashboard.jsx"));
 const FdrList = lazy(() => import("./pages/FdrList.jsx"));
@@ -58,6 +59,7 @@ export default function App() {
     );
   }
   if (user.must_change_password) return <ChangePassword forced />;
+  if (user.two_step_missing) return <SetUpTwoStep />;
   return (
     <AppLayout>
       <ErrorBoundary key={location.pathname}><Suspense fallback={<Spinner />}>

@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, ForeignKey, String
+from sqlalchemy import CheckConstraint, ForeignKey, String, false
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base
@@ -31,3 +31,4 @@ class SystemSettings(Base):
     login_lock_minutes: Mapped[int]
     session_hours: Mapped[int]
     review_reminder_days: Mapped[int]
+    require_staff_mfa: Mapped[bool] = mapped_column(server_default=false())

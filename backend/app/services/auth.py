@@ -17,6 +17,7 @@ from app.security.tokens import create_access_token, hash_refresh_token, new_ref
 from app.services import audit, mail, mfa, security_events, system
 
 log = logging.getLogger("securefdr")
+WRONG_CODE = "That code is not right, or it was already used. Each code works once: wait for the next one"
 RESEND_AFTER = timedelta(minutes=2)
 
 
@@ -81,7 +82,7 @@ def login(db: Session, email: str, password: str, code: str | None = None) -> tu
                      target=("users", user.id) if user else None, detail=detail)
         db.commit()
         if allowed:
-            raise ApiError(401, "invalid_code", "That code is not right, or it was already used")
+            raise ApiError(401, "invalid_code", WRONG_CODE)
         raise _bad_credentials()
 
     user.failed_logins, user.locked_until, user.last_login_at = 0, None, now
@@ -179,7 +180,7 @@ def confirm(db: Session, user: User, password: str, action: str, code: str | Non
     audit.record(db, action, actor=user, outcome=Outcome.FAILURE, target=("users", user.id))
     db.commit()
     if password_ok:
-        raise ApiError(400, "invalid_code", "That code is not right, or it was already used")
+        raise ApiError(400, "invalid_code", WRONG_CODE)
     raise ApiError(400, "wrong_password", "The current password is incorrect")
 
 

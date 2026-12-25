@@ -3,10 +3,10 @@ from concurrent.futures import ThreadPoolExecutor
 from types import SimpleNamespace
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from app.core.config import settings
-from app.models import MfaBackupCode, UserMfa
+from app.models import MfaBackupCode, SystemSettings, UserMfa
 from app.security import totp
 from app.services import mail
 
@@ -155,3 +155,41 @@ def test_temporary_password_must_be_replaced_first(client, db, world):
     reload_user(db, world.a_admin).must_change_password = True
     db.commit()
     assert client.get("/api/auth/mfa", headers=h).json()["error"]["code"] == "password_change_required"
+
+
+@pytest.fixture
+def staff_rule(client, db, world, clock):
+    """The settings row is shared by all tests, so it is put back afterwards."""
+    root, *_ = turn_on(client, world.root, clock)
+    body = {k: v for k, v in client.get("/api/settings", headers=root).json().items() if not k.endswith("_enabled")}
+    put = lambda on: client.put("/api/settings", headers=root, json={**body, "require_staff_mfa": on})
+    yield SimpleNamespace(root=root, put=put)
+    db.rollback()
+    db.execute(update(SystemSettings).values(require_staff_mfa=False))
+    db.commit()
+
+
+def test_staff_must_set_it_up_when_required(client, db, world, clock, staff_rule):
+    officer, college = sign_in(client, world.officer), sign_in(client, world.a_admin)
+    assert staff_rule.put(True).status_code == 200
+    # Applies at once, also to a session that is already open.
+    for path in ("/api/fdr", "/api/verifications/pending", "/api/notifications", "/api/dashboard/summary"):
+        r = client.get(path, headers=officer)
+        assert (r.status_code, r.json().get("error", {}).get("code")) == (403, "two_step_required"), path
+    assert client.get("/api/auth/me", headers=officer).json()["two_step_missing"] is True
+    assert client.get("/api/fdr", headers=college).status_code == 200  # institutions may choose
+    assert client.get("/api/auth/me", headers=college).json()["two_step_missing"] is False
+    officer, secret, _ = turn_on(client, world.officer, clock)
+    assert client.get("/api/fdr", headers=officer).status_code == 200
+    r = client.post("/api/auth/mfa/disable", headers=officer, json={"password": PASSWORD, "code": app_code(secret, clock)})
+    assert r.status_code == 403 and r.json()["error"]["code"] == "two_step_required"
+    assert staff_rule.put(False).status_code == 200
+    assert client.get("/api/fdr", headers=sign_in(client, world.bank)).json()["error"]["code"] == "forbidden"
+
+
+def test_admin_needs_it_before_requiring_it(client, world):
+    root = sign_in(client, world.root)
+    body = {k: v for k, v in client.get("/api/settings", headers=root).json().items() if not k.endswith("_enabled")}
+    r = client.put("/api/settings", headers=root, json={**body, "require_staff_mfa": True})
+    assert r.status_code == 409 and r.json()["error"]["code"] == "own_two_step_first"
+    assert client.get("/api/settings", headers=root).json()["require_staff_mfa"] is False

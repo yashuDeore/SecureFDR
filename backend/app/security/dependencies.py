@@ -16,7 +16,7 @@ from app.models import RefreshToken, User
 from app.models.enums import EventCategory, Severity
 from app.security.permissions import P
 from app.security.tokens import decode_access_token
-from app.services import security_events
+from app.services import security_events, system
 
 Db = Annotated[Session, Depends(get_db)]
 _bearer = HTTPBearer(auto_error=False, description="Access token from POST /api/auth/login")
@@ -72,11 +72,21 @@ def current_principal(db: Db, credentials: Annotated[HTTPAuthorizationCredential
 Authenticated = Annotated[Principal, Depends(current_principal)]
 
 
+def ready_principal(principal: Authenticated, db: Db) -> Principal:
+    """Signed in, with a password of their own, and with two-step sign-in where it is required."""
+    if principal.user.must_change_password:
+        raise ApiError(403, "password_change_required", "Change your temporary password first")
+    if system.two_step_missing(db, principal.user):
+        raise ApiError(403, "two_step_required", "Set up two-step sign-in first")
+    return principal
+
+
+Ready = Annotated[Principal, Depends(ready_principal)]
+
+
 def require(*any_of: P) -> Callable[..., Principal]:
     """Dependency allowing a principal that holds at least one of the permissions."""
-    def check(principal: Authenticated) -> Principal:
-        if principal.user.must_change_password:
-            raise ApiError(403, "password_change_required", "Change your temporary password first")
+    def check(principal: Ready) -> Principal:
         if not principal.permissions.intersection(any_of):
             security_events.record_denial(principal.user, "access.function_denied", Severity.MEDIUM,
                                           detail={"required": [str(p) for p in any_of]})

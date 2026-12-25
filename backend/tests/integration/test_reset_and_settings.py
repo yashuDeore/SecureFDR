@@ -12,7 +12,8 @@ from app.services import mail
 from .conftest import PASSWORD, audits, events, reload_user, sign_in
 
 NEW = "purple kettle mountain 4"
-DEFAULTS = {"login_max_failures": 5, "login_lock_minutes": 15, "session_hours": 12, "review_reminder_days": 3}
+DEFAULTS = {"login_max_failures": 5, "login_lock_minutes": 15, "session_hours": 12, "review_reminder_days": 3,
+            "require_staff_mfa": False}
 
 
 @pytest.fixture

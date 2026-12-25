@@ -4,7 +4,7 @@ A web application where colleges submit their fixed deposit receipts (FDRs) as s
 verify, renew and release them. It is built as an application security project: each protection is
 documented with the threat it answers and a test case you can repeat.
 
-**React · FastAPI · PostgreSQL · 292 automated server tests**
+**React · FastAPI · PostgreSQL · 294 automated server tests**
 
 > Portfolio project based on the AICTE problem statement "Streamline of Security Deposit/FDR Portal". It is not
 > affiliated with AICTE or any bank. Every bank check is simulated, and all names and figures shown are invented.
@@ -36,7 +36,7 @@ The application reads a PDF receipt and points out differences from the form. It
   checked, logged and compared with its SHA-256 hash.
 - **The audit log shows tampering.** Entries form an HMAC chain, and the database refuses edits.
 - **Two-step sign-in.** Codes from an authenticator app (RFC 6238) work once, their secrets are encrypted in the
-  database, and a password reset does not skip the second step.
+  database, and a password reset does not skip the second step. One setting makes it compulsory for staff.
 - **Password reset gives nothing away.** The reply is the same for every address, and links work once.
 
 The full list of threats, controls and code locations is in [Security design](docs/SECURITY.md).
@@ -47,7 +47,7 @@ The full list of threats, controls and code locations is in [Security design](do
 
 ## Security testing
 
-- [43 test cases](docs/SECURITY_TESTING.md), each with steps, the secure result and the fix if it fails
+- [44 test cases](docs/SECURITY_TESTING.md), each with steps, the secure result and the fix if it fails
 - [A lab](docs/LAB.md) for attacking your own copy: IDOR, broken access control, mass assignment, forged tokens
   and password guessing
 - [Assessment report](docs/VAPT_REPORT.md), in progress: 1 of 5 manual attacks recorded so far
@@ -84,6 +84,6 @@ To try an upload, use the fictional receipt `samples/sample-fdr-receipt.pdf`.
 - Reading photos and scans needs Tesseract and has not been tested with it.
 - Email has not been sent through a real mail server.
 - The Docker setup covers the whole project, but has never been started with Docker.
-- Two-step sign-in is optional for every role, and the website has no automated tests yet.
+- Institutions choose whether to use two-step sign-in. The website has no automated tests yet.
 
 More are listed in [Security design](docs/SECURITY.md#known-limits).

@@ -3,10 +3,12 @@ import axios from "axios";
 // The access token lives only in memory. The refresh token is an HttpOnly cookie that scripts cannot read.
 let accessToken = null;
 let onSessionEnd = () => {};
+let onBlocked = () => {};
 let refreshing = null;
 
 export const setToken = (token) => { accessToken = token; };
 export const setSessionEndHandler = (fn) => { onSessionEnd = fn; };
+export const setBlockedHandler = (fn) => { onBlocked = fn; };
 
 export const api = axios.create({ baseURL: "/api", timeout: 30000 });
 
@@ -28,6 +30,7 @@ export function refresh() {
 
 api.interceptors.response.use(undefined, async (error) => {
   const { config, response } = error;
+  if (response?.data?.error?.code === "two_step_required" && config.url !== "/auth/mfa/disable") onBlocked();
   if (response?.status !== 401 || config.retried || config.url === "/auth/login") throw error;
   try {
     await refresh();

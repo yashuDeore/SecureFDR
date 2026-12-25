@@ -75,6 +75,7 @@ class Me(ResponseModel):
     permissions: list[str]
     institution: InstitutionRef | None
     must_change_password: bool
+    two_step_missing: bool
 
 
 class TokenResponse(ResponseModel):

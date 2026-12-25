@@ -72,13 +72,14 @@ function Confirm({ text, button, danger, path, onDone, onCancel }) {
   );
 }
 
-export function TwoStep() {
+export function TwoStep({ onSaved }) {
   const { data, error, reload } = useApi("/auth/mfa");
   const toast = useToast();
   const [view, setView] = useState(null);
   const [setup, setSetup] = useState(null);
   const [codes, setCodes] = useState(null);
   const close = () => { setView(null); setSetup(null); setCodes(null); reload(); };
+  const finish = () => { close(); onSaved?.(); };
   const show = (list) => { setCodes(list); setView("codes"); };
   if (error) return <LoadError error={error} retry={reload} />;
   if (!data) return <Spinner />;
@@ -100,7 +101,7 @@ export function TwoStep() {
       )}
       {view === "password" && <Modal title="Turn on two-step sign-in" onClose={close}><AskPassword onCancel={close} onDone={(d) => { setSetup(d); setView("scan"); }} /></Modal>}
       {view === "scan" && <Modal title="Connect your app" onClose={close}><Scan setup={setup} onCancel={close} onDone={(list) => { toast("Two-step sign-in is on"); show(list); }} /></Modal>}
-      {view === "codes" && <Modal title="Save your backup codes" onClose={close}><Codes codes={codes} onDone={close} /></Modal>}
+      {view === "codes" && <Modal title="Save your backup codes" onClose={finish}><Codes codes={codes} onDone={finish} /></Modal>}
       {view === "renew" && <Modal title="New backup codes" onClose={close}><Confirm path="/auth/mfa/backup-codes" text="Your old backup codes stop working." button="Create codes" onCancel={close} onDone={(d) => show(d.backup_codes)} /></Modal>}
       {view === "off" && <Modal title="Turn off two-step sign-in" onClose={close}><Confirm danger path="/auth/mfa/disable" text="After this, your password alone is enough to sign in." button="Turn off" onCancel={close} onDone={() => { toast("Two-step sign-in is off"); close(); }} /></Modal>}
     </>

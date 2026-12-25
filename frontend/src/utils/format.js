@@ -69,6 +69,7 @@ const KEYS = {
   sha256: "Fingerprint", size: "Size", fields: "Changed", required: "Needs permission", aicte_code: "AICTE code", via: "Done from", by: "Done by",
   is_active: "Active", rows: "Receipts", filters: "Filters", engine: "Read with", bucket: "Limit",
   login_max_failures: "Wrong passwords allowed", login_lock_minutes: "Minutes locked", session_hours: "Hours signed in", review_reminder_days: "Days until a reminder",
+  require_staff_mfa: "Two-step sign-in required for staff",
 };
 const TARGETS = { fdr_records: "Deposit", fdr_documents: "Document", institutions: "Institution", users: "Account" };
 const VALUES = {

@@ -11,6 +11,7 @@ Covers what is implemented now.
 | Guessing the code | Wrong codes count towards the same lock as wrong passwords; a correct password alone does not reset the count, and neither does a password reset | `services/auth.py` |
 | Stolen database and two-step sign-in | App secrets encrypted with AES-256-GCM and bound to their user; backup codes stored as keyed hashes; the key is only in `.env` | `security/totp.py` |
 | Borrowed browser changes the second step | Setup asks for the password; turning it off or making new backup codes needs password and code | `services/mfa_setup.py` |
+| Staff without a second step | When required, the API refuses staff everything except setting it up, also in open sessions, and they cannot turn it off; an administrator must use it before requiring it | `security/dependencies.py`, `services/system.py` |
 | Accounts revealed by "forgot password" | Same reply for every address; the account is looked up after the reply is sent; one email per account every 2 minutes | `services/auth.py` |
 | Stolen or guessed reset link | 384-bit random token stored only as a hash; works once, for 30 minutes; a newer link, password change, deactivation or role change cancels it; the token follows a `#`, so it stays out of server logs | `services/auth.py` |
 | Reset link pointing to another site | The address comes from the configuration, never from the request | `services/auth.py` |
@@ -63,8 +64,10 @@ Covers what is implemented now.
 - **The application role owns its tables**, so it could drop the audit trigger. Production should run
   migrations as a separate owner role.
 - **Changing `AUDIT_HMAC_KEY` invalidates existing entries.** There is no key rotation yet.
-- **Two-step sign-in is optional**, also for administrators. Without it, anyone who can read a user's email can
-  reset that user's password and sign in.
+- **Two-step sign-in is optional until a super administrator requires it for staff**, and always optional for
+  institutions. Without it, anyone who can read a user's email can reset that user's password and sign in.
+- **Someone with a staff member's password can set up the second step first**, if that person has not done so yet.
+  Setting it up ends other sessions and is recorded.
 - **Two-step sign-in does not stop live phishing.** A fake site can pass on a code within its 30 seconds.
   Passkeys would prevent that.
 - **Changing `MFA_KEY` makes stored app secrets unreadable**, and those users cannot sign in until an administrator

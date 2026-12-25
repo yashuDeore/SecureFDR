@@ -52,6 +52,7 @@ raise `RATE_LIMIT_LOGIN` in `.env` for scans, but test the default as well.
 | 41 | Code used twice | Send the same valid code in two sign-ins, one after the other and at the same time | One succeeds, the other gets `invalid_code` | Store the last accepted time step under a row lock |
 | 42 | Guessing codes | Send wrong codes with the right password, with password-only requests in between | The account locks after 5 wrong codes | Do not reset the counter until the code is right |
 | 43 | Password reset as a way around | Lock the account with wrong codes, reset the password by email, sign in | Still locked, then a code is still asked for | Leave the lock and the second step in place |
+| 44 | Skipping the staff rule | Require two-step sign-in for staff, then call `GET /api/fdr` as an officer who has not set it up | 403 `two_step_required` | Check in `ready_principal()`, not only on the website |
 
 For each test, record the date, version, request, response, result and evidence. Only call something a
 vulnerability, or fixed, when your own test shows it.

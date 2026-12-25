@@ -8,9 +8,9 @@ from sqlalchemy.orm import Session
 
 from app.core.errors import ApiError, conflict
 from app.models import MfaBackupCode, User, UserMfa
-from app.models.enums import EventCategory, Severity
+from app.models.enums import EventCategory, RoleName, Severity
 from app.security import totp
-from app.services import audit, auth, mfa, security_events
+from app.services import audit, auth, mfa, security_events, system
 
 BACKUP_CODES = 10
 
@@ -67,6 +67,8 @@ def renew_backup_codes(db: Session, user: User, password: str, code: str) -> lis
 
 
 def disable(db: Session, user: User, password: str, code: str) -> None:
+    if user.role.name != RoleName.INSTITUTION_ADMIN and system.current(db).require_staff_mfa:
+        raise ApiError(403, "two_step_required", "Your role needs two-step sign-in, so it cannot be turned off")
     user = _confirm_both(db, user, password, code, "auth.mfa_disable")
     mfa.remove(db, user.id)
     security_events.record(db, "mfa.disabled", EventCategory.AUTHENTICATION, Severity.MEDIUM, user_id=user.id)

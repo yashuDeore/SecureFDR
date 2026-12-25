@@ -2,6 +2,22 @@
 
 Only results from actual runs are recorded here.
 
+## 26 December 2026, two-step sign-in required for staff
+
+| Check | Result |
+|---|---|
+| Unit and integration tests on PostgreSQL | **294 passed**, 0 failed, in five parallel groups |
+| Migration `0007` up, down and up again | Passed, no difference from the models |
+| Production build of the website | Success |
+| Manual browser run of the production build (Chromium, sample data) | Passed, see below |
+
+Browser run: an administrator without a second step could not require it; after setting it up, the rule was saved and
+shown in the audit log; an officer had to set it up before continuing and could not turn it off; an institution signed
+in as before. The spacing of one link was changed after this run.
+
+A real phone app was also used for the first time, on the developer's own copy: it was set up for an institution
+account and a code from it was accepted at sign-in.
+
 ## 26 December 2026, audit log in plain words
 
 Only the website changed. The production build succeeded. In the browser (Chromium, sample data), the audit log and
@@ -22,7 +38,7 @@ Browser run: turning it on with a wrong and a right code, backup codes shown onc
 backup code, a wrong code, the lock after five wrong codes, an administrator turning it off, 375 px. The codes were
 calculated by a script in the browser.
 
-Not tested: a real phone app scanning the QR code.
+A real phone app was tested later, see above.
 
 ## 26 December 2026, Docker setup
 

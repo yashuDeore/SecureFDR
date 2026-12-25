@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 
-import { api, refresh, setSessionEndHandler, setToken } from "../services/api.js";
+import { api, refresh, setBlockedHandler, setSessionEndHandler, setToken } from "../services/api.js";
 
 const AuthContext = createContext(null);
 export const useAuth = () => useContext(AuthContext);
@@ -15,6 +15,8 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     setSessionEndHandler(() => setUser(null));
+    // An administrator may start to require two-step sign-in while someone is working.
+    setBlockedHandler(() => loadUser().catch(() => {}));
     // After a page reload the token is gone from memory, but the cookie can restore the session.
     refresh().then(loadUser).catch(() => {}).finally(() => setReady(true));
   }, [loadUser]);
@@ -23,6 +25,7 @@ export function AuthProvider({ children }) {
     user,
     ready,
     left,
+    reloadUser: loadUser,
     // Only decides what to show. The server checks every request itself.
     can: (...permissions) => permissions.some((p) => user?.permissions.includes(p)),
     async login(email, password, code) {

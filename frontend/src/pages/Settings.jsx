@@ -13,8 +13,8 @@ const FIELDS = [
 
 function Form({ saved }) {
   const toast = useToast();
-  const form = useForm(Object.fromEntries(FIELDS.map(([name]) => [name, String(saved[name])])), async (values) => {
-    await api.put("/settings", Object.fromEntries(FIELDS.map(([name]) => [name, Number(values[name])])));
+  const form = useForm({ ...Object.fromEntries(FIELDS.map(([name]) => [name, String(saved[name])])), require_staff_mfa: saved.require_staff_mfa }, async (values) => {
+    await api.put("/settings", { ...values, ...Object.fromEntries(FIELDS.map(([name]) => [name, Number(values[name])])) });
     toast("Settings saved");
   });
   return (
@@ -23,8 +23,12 @@ function Form({ saved }) {
       {FIELDS.map(([name, text, min, max]) => (
         <TextField key={name} label={text} type="number" min={min} max={max} step="1" hint={`${min} to ${max}`} className="max-w-32" {...form.bind(name)} />
       ))}
+      <label className="flex items-start gap-3 border-t border-line pt-5 text-sm">
+        <input type="checkbox" name="require_staff_mfa" className="mt-0.5 size-4 accent-brand" checked={form.values.require_staff_mfa} onChange={(e) => form.set("require_staff_mfa", e.target.checked)} />
+        <span><span className="font-medium">Require two-step sign-in for staff</span><span className="mt-1 block text-muted">Officers, the bank desk and administrators must set it up before they can continue. Applies at once. Turn it on for your own account first.</span></span>
+      </label>
       <Button type="submit" busy={form.busy}>Save settings</Button>
-      <p className="text-sm text-muted">Applies from the next sign-in. Every change is written to the audit log.</p>
+      <p className="text-sm text-muted">The numbers apply from the next sign-in. Every change is written to the audit log.</p>
     </form>
   );
 }

@@ -10,7 +10,7 @@ from app.schemas.identity import (BackupCodes, ChangePasswordRequest, ForgotPass
                                   LoginResponse, Me, MfaCodeRequest, MfaConfirmRequest, MfaSetup, MfaSetupRequest,
                                   MfaStatus, ResetPasswordRequest, TokenResponse)
 from app.security.dependencies import Authenticated, Db, Principal
-from app.services import auth, mfa, mfa_setup
+from app.services import auth, mfa, mfa_setup, system
 
 router = APIRouter(prefix="/api/auth", tags=["Authentication"])
 
@@ -59,11 +59,12 @@ def logout(response: Response, db: Db, token: RefreshCookie = None):
 
 
 @router.get("/me", response_model=Me)
-def me(principal: Authenticated):
+def me(principal: Authenticated, db: Db):
     u = principal.user
     return {"id": u.id, "email": u.email, "full_name": u.full_name, "role": u.role.name,
             "permissions": sorted(principal.permissions), "institution": u.institution,
-            "must_change_password": u.must_change_password}
+            "must_change_password": u.must_change_password,
+            "two_step_missing": system.two_step_missing(db, u)}
 
 
 @router.post("/change-password", status_code=204)
