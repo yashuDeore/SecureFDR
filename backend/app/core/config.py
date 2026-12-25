@@ -10,7 +10,7 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=REPO_ROOT / ".env", extra="ignore")
+    model_config = SettingsConfigDict(env_file=REPO_ROOT / ".env", extra="ignore", hide_input_in_errors=True)
 
     app_env: Literal["development", "test", "production"] = "development"
 
@@ -22,6 +22,7 @@ class Settings(BaseSettings):
 
     jwt_secret: SecretStr
     audit_hmac_key: SecretStr
+    mfa_key: SecretStr
 
     access_token_minutes: int = 15
     reset_link_minutes: int = 30
@@ -53,11 +54,11 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _check_security(self) -> "Settings":
-        jwt, audit = self.jwt_secret.get_secret_value(), self.audit_hmac_key.get_secret_value()
-        if min(len(jwt), len(audit)) < 32:
-            raise ValueError("JWT_SECRET and AUDIT_HMAC_KEY must each be at least 32 characters")
-        if jwt == audit:
-            raise ValueError("JWT_SECRET and AUDIT_HMAC_KEY must differ")
+        keys = [k.get_secret_value() for k in (self.jwt_secret, self.audit_hmac_key, self.mfa_key)]
+        if min(map(len, keys)) < 32:
+            raise ValueError("JWT_SECRET, AUDIT_HMAC_KEY and MFA_KEY must each be at least 32 characters")
+        if len(set(keys)) < 3:
+            raise ValueError("JWT_SECRET, AUDIT_HMAC_KEY and MFA_KEY must differ")
         if self.app_env == "production":
             if not self.cookie_secure:
                 raise ValueError("COOKIE_SECURE must be true in production")

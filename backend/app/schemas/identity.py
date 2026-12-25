@@ -11,9 +11,41 @@ Password = Annotated[SecretStr, Field(min_length=1, max_length=128)]
 Phone = Annotated[str, Field(pattern=r"^\+?[0-9][0-9 \-]{5,18}$")]
 
 
+Code = Annotated[SecretStr, Field(min_length=6, max_length=20)]
+
+
 class LoginRequest(RequestModel):
     email: EmailStr
     password: Password
+    code: Code | None = Field(None, description="Needed when two-step sign-in is on: from the app, or a backup code")
+
+
+class MfaSetupRequest(RequestModel):
+    password: Password
+
+
+class MfaCodeRequest(RequestModel):
+    code: Code
+
+
+class MfaConfirmRequest(RequestModel):
+    password: Password
+    code: Code
+
+
+class MfaStatus(ResponseModel):
+    enabled: bool
+    backup_codes_left: int
+
+
+class MfaSetup(ResponseModel):
+    secret: str
+    uri: str
+    qr: str
+
+
+class BackupCodes(ResponseModel):
+    backup_codes: list[str] = Field(description="Shown once")
 
 
 class ChangePasswordRequest(RequestModel):
@@ -138,6 +170,7 @@ class UserOut(ResponseModel):
     institution: InstitutionRef | None
     is_active: bool
     must_change_password: bool
+    mfa_enabled: bool
     locked_until: datetime | None
     last_login_at: datetime | None
     created_at: datetime

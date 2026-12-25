@@ -93,7 +93,7 @@ function Manage({ user, self, onClose, onChanged, onPassword }) {
         <Alert>{error}</Alert>
         <dl className="grid gap-3 text-sm sm:grid-cols-2">
           {[["Email", user.email], ["Role", ROLES[user.role]], ["Institution", user.institution?.name ?? "None"], ["Last sign-in", dateTime(user.last_login_at)], ["Created", dateTime(user.created_at)],
-            ["Locked until", isLocked(user) ? dateTime(user.locked_until) : "Not locked"]].map(([k, v]) => <div key={k}><dt className="text-muted">{k}</dt><dd className="break-words font-medium">{v}</dd></div>)}
+            ["Locked until", isLocked(user) ? dateTime(user.locked_until) : "Not locked"], ["Two-step sign-in", user.mfa_enabled ? "On" : "Off"]].map(([k, v]) => <div key={k}><dt className="text-muted">{k}</dt><dd className="break-words font-medium">{v}</dd></div>)}
         </dl>
         {self && <Alert tone="info">This is your account. Another super administrator must change your role, status or password here.</Alert>}
         <div className="flex flex-wrap gap-2 border-t border-line pt-4">
@@ -101,12 +101,17 @@ function Manage({ user, self, onClose, onChanged, onPassword }) {
           {!self && <Button kind="secondary" onClick={() => setView("role")}>Change role</Button>}
           {isLocked(user) && <Button kind="secondary" busy={busy} onClick={() => act(() => api.post(`/users/${user.id}/unlock`), "Account unlocked")}>Unlock</Button>}
           {!self && <Button kind="secondary" onClick={() => setView("reset")} disabled={view === "reset"}>Reset password</Button>}
+          {!self && user.mfa_enabled && <Button kind="secondary" onClick={() => setView("mfa")} disabled={view === "mfa"}>Turn off two-step sign-in</Button>}
           {!self && (user.is_active ? <Button kind="danger" busy={busy} onClick={() => act(() => api.patch(`/users/${user.id}`, { is_active: false }), "User deactivated")}>Deactivate</Button>
             : <Button busy={busy} onClick={() => act(() => api.patch(`/users/${user.id}`, { is_active: true }), "User activated")}>Activate</Button>)}
         </div>
         {view === "reset" && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-md bg-paper p-3 text-sm"><span>The current password stops working at once.</span>
             <Button kind="danger" busy={busy} onClick={() => act(() => api.post(`/users/${user.id}/reset-password`))}>Reset now</Button></div>
+        )}
+        {view === "mfa" && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-md bg-paper p-3 text-sm"><span>Only for a lost phone. First make sure that the request really comes from {user.full_name}.</span>
+            <Button kind="danger" busy={busy} onClick={() => act(() => api.post(`/users/${user.id}/mfa-off`), "Two-step sign-in turned off")}>Turn off now</Button></div>
         )}
       </div>
     </Modal>

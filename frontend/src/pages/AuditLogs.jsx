@@ -7,7 +7,7 @@ import { useFilters } from "../hooks/useFilters.js";
 import { api, readError } from "../services/api.js";
 import { dateTime, label, localDate, ROLES } from "../utils/format.js";
 
-const ACTIONS = ["auth.login", "auth.logout", "auth.password_change", "auth.password_reset_request", "auth.password_reset", "settings.update", "auth.refresh_reuse", "user.create", "user.update", "user.role_change", "user.password_reset", "user.unlock",
+const ACTIONS = ["auth.login", "auth.logout", "auth.password_change", "auth.password_reset_request", "auth.password_reset", "auth.mfa_enable", "auth.mfa_disable", "auth.mfa_backup_codes", "user.mfa_off", "settings.update", "auth.refresh_reuse", "user.create", "user.update", "user.role_change", "user.password_reset", "user.unlock",
   "institution.create", "institution.update", "fdr.create", "fdr.update", "fdr.submit", "fdr.review_start", "fdr.review_takeover", "bank_check.request", "bank_check.answer", "fdr.verify", "fdr.reject", "fdr.status_change", "renewal.request", "renewal.decide", "release.request", "release.decide", "report.download", "document.upload", "document.read", "document.download", "document.delete", "access.cross_tenant", "access.function_denied", "access.restricted_field"];
 
 /** Turns the chosen local days into exact instants. "To" includes the whole day. */

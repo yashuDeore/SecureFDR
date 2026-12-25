@@ -25,8 +25,8 @@ export function AuthProvider({ children }) {
     left,
     // Only decides what to show. The server checks every request itself.
     can: (...permissions) => permissions.some((p) => user?.permissions.includes(p)),
-    async login(email, password) {
-      const { data } = await api.post("/auth/login", { email, password });
+    async login(email, password, code) {
+      const { data } = await api.post("/auth/login", { email, password, code });
       setToken(data.access_token);
       await loadUser();
       setLeft(false);

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 
+import { CodeField } from "../components/TwoStep.jsx";
 import { Alert, Button, PasswordField, TextField } from "../components/ui.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useForm } from "../hooks/useForm.js";
@@ -26,13 +27,50 @@ export function AuthPage({ title, children }) {
   );
 }
 
+/** The password stays in this page's memory until the code is entered, because the server wants both together. */
+function CodeStep({ email, password, onBack }) {
+  const { login } = useAuth();
+  const form = useForm({ code: "" }, async ({ code }) => {
+    try {
+      await login(email, password, code);
+    } catch (e) {
+      const reply = e.response?.data?.error;
+      if (reply?.code !== "invalid_credentials") throw e;
+      onBack(reply.message); // locked after too many wrong codes
+    }
+  });
+  return (
+    <AuthPage title="Enter your code">
+      <form onSubmit={form.onSubmit} className="space-y-4">
+        <Alert>{form.error?.message}</Alert>
+        <p className="text-sm">Open the authenticator app on your phone. Lost your phone? Use a backup code.</p>
+        <CodeField label="Code" autoFocus {...form.bind("code")} />
+        <Button type="submit" busy={form.busy} className="w-full">Sign in</Button>
+      </form>
+      <button type="button" onClick={() => onBack("")} className="mt-5 text-sm font-semibold text-brand">Back</button>
+    </AuthPage>
+  );
+}
+
 export function Login() {
   const { login } = useAuth();
-  const form = useForm({ email: "", password: "" }, ({ email, password }) => login(email.trim(), password));
+  const [step, setStep] = useState({});
+  const form = useForm({ email: "", password: "" }, async ({ email, password }) => {
+    setStep({});
+    try {
+      await login(email.trim(), password);
+    } catch (e) {
+      if (e.response?.data?.error?.code !== "code_required") throw e;
+      setStep({ code: true });
+    }
+  });
+  if (step.code) {
+    return <CodeStep email={form.values.email.trim()} password={form.values.password} onBack={(message) => { form.set("password", ""); setStep({ message }); }} />;
+  }
   return (
     <AuthPage title="Sign in">
       <form onSubmit={form.onSubmit} className="space-y-4">
-        <Alert>{form.error?.message}</Alert>
+        <Alert>{form.error?.message || step.message}</Alert>
         <TextField label="Email" type="email" autoComplete="username" autoFocus {...form.bind("email")} />
         <PasswordField label="Password" autoComplete="current-password" maxLength={128} {...form.bind("password")} />
         <Button type="submit" busy={form.busy} className="w-full">Sign in</Button>

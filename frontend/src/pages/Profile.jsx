@@ -1,3 +1,4 @@
+import { TwoStep } from "../components/TwoStep.jsx";
 import { Card, PageHeader } from "../components/ui.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
 import { ROLES } from "../utils/format.js";
@@ -17,6 +18,7 @@ export default function Profile() {
           </dl>
           <p className="mt-5 text-sm text-muted">A super administrator can correct these details.</p>
         </Card>
+        <Card className="p-6"><TwoStep /></Card>
         <Card className="p-6"><h2 className="mb-4 text-lg font-semibold">Change password</h2><PasswordForm /></Card>
       </div>
     </>

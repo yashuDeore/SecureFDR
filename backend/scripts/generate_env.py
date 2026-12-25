@@ -1,18 +1,22 @@
-"""Create ../../.env from .env.example with strong random secrets."""
+"""Create ../../.env from .env.example with strong random secrets, or add secrets that a newer version needs."""
 import re
 import secrets
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-SECRET_KEYS = ("DB_PASSWORD", "JWT_SECRET", "AUDIT_HMAC_KEY", "SEED_PASSWORD")
+SECRET_KEYS = ("DB_PASSWORD", "JWT_SECRET", "AUDIT_HMAC_KEY", "MFA_KEY", "SEED_PASSWORD")
 
 
 def main() -> int:
     target = ROOT / ".env"
     if target.exists():
-        print(f"{target} already exists; leaving it unchanged.")
-        return 1
+        text = target.read_text(encoding="utf-8")
+        if not re.search(r"^MFA_KEY=", text, flags=re.M):
+            with target.open("a", encoding="utf-8", newline="\n") as f:
+                f.write(("" if text.endswith("\n") else "\n") + f"MFA_KEY={secrets.token_urlsafe(48)}\n")
+            print(f"Added MFA_KEY to {target}.")
+        return 0
     text = (ROOT / ".env.example").read_text(encoding="utf-8")
     text = text.split("\n\n", 1)[1]  # drop the "do not fill in" header
     text = re.sub(r"[ \t]+#.*$", "", text, flags=re.M)

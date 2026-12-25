@@ -31,6 +31,7 @@ def test_role_matrix(client, world):
         ("PATCH", f"/api/users/{uid}", {"full_name": "Z"}, (403, 403, 200, 403)),
         ("POST", f"/api/users/{uid}/unlock", None, (403, 403, 200, 403)),
         ("PUT", f"/api/users/{uid}/role", {"role": "bogus"}, (403, 403, 422, 403)),
+        ("POST", f"/api/users/{uid}/mfa-off", None, (403, 403, 409, 403)),
         ("GET", "/api/audit-logs", None, (403, 403, 200, 403)),
         ("GET", "/api/audit-logs/verify", None, (403, 403, 200, 403)),
         ("GET", "/api/security/events", None, (403, 403, 200, 403)),

@@ -40,7 +40,9 @@ const NAMES = {
   "session.refresh_reuse": "Sign-in token reused", "token.invalid": "Invalid sign-in token",
   "password_reset.requested": "Password reset requested", "password_reset.completed": "Password reset",
   "password_reset.unknown": "Password reset for an unknown account", "password_reset.invalid_link": "Invalid password reset link",
-  "settings.update": "Settings changed",
+  "settings.update": "Settings changed", "mfa.enabled": "Two-step sign-in turned on", "mfa.disabled": "Two-step sign-in turned off",
+  "mfa.backup_code_used": "Backup code used", "auth.mfa_enable": "Two-step sign-in turned on", "auth.mfa_disable": "Two-step sign-in turned off",
+  "auth.mfa_setup": "Two-step sign-in setup", "auth.mfa_backup_codes": "New backup codes", "user.mfa_off": "Two-step sign-in turned off by an admin",
   "document.rejected": "Upload refused", "document.integrity_failure": "Document was altered",
 };
 export const label = (code) => NAMES[code] ?? (code ? code.replace(/[_.]/g, " ").replace(/^./, (c) => c.toUpperCase()) : "");

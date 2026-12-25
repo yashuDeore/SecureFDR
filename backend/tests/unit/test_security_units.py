@@ -63,12 +63,12 @@ def test_jwt_rejects(token):
 
 
 def _settings(**over):
-    base = dict(_env_file=None, db_password="x", jwt_secret="j" * 40, audit_hmac_key="a" * 40)
+    base = dict(_env_file=None, db_password="x", jwt_secret="j" * 40, audit_hmac_key="a" * 40, mfa_key="m" * 40)
     return Settings(**{**base, **over})
 
 
 @pytest.mark.parametrize("over", [
-    {"jwt_secret": "short"}, {"audit_hmac_key": "j" * 40},
+    {"jwt_secret": "short"}, {"mfa_key": "short"}, {"mfa_key": "j" * 40}, {"audit_hmac_key": "j" * 40},
     {"app_env": "production", "cookie_secure": False}, {"app_env": "production", "cors_origins": ["*"]}])
 def test_unsafe_settings_refused(over):
     with pytest.raises(ValidationError):

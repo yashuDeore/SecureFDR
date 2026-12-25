@@ -69,7 +69,7 @@ the browser sees one origin. Folders: `pages`, `layouts`, `components`, `hooks`,
 `users`, `roles`, `permissions`, `role_permissions`, `institutions`, `institution_users`,
 `refresh_tokens`, `fdr_records`, `fdr_documents`, `fdr_verifications`, `bank_checks`, `fdr_renewals`,
 `release_requests`, `notifications`, `audit_logs`, `security_events`,
-`password_resets`, `system_settings`.
+`password_resets`, `system_settings`, `user_mfa`, `mfa_backup_codes`.
 
 ## API so far
 
@@ -78,12 +78,13 @@ the browser sees one origin. Folders: `pages`, `layouts`, `components`, `hooks`,
 | `POST /api/auth/login`, `/refresh`, `/logout` | Public |
 | `POST /api/auth/forgot-password`, `/reset-password` | Public, 5 per minute per IP |
 | `GET /api/auth/me`, `POST /api/auth/change-password` | Signed in |
+| `GET /api/auth/mfa`, `POST /mfa/setup`, `/enable`, `/disable`, `/backup-codes` | Signed in, own account only |
 | `GET /api/institutions`, `/{id}` | `institution:read_own` (own only) or `institution:read_all` |
 | `POST /api/institutions` | `institution:manage` |
 | `PUT /api/institutions/{id}` | `institution:update_own` (contact details) or `institution:manage` |
 | `GET /api/users`, `/{id}`, `GET /api/roles` | `user:manage` |
 | `POST /api/users`, `PUT /api/users/{id}/role` | `role:assign` |
-| `PATCH /api/users/{id}`, `POST /unlock`, `/reset-password` | `user:manage` |
+| `PATCH /api/users/{id}`, `POST /unlock`, `/reset-password`, `/mfa-off` | `user:manage` |
 | `GET /api/audit-logs`, `/verify` | `audit:read` |
 | `GET /api/security/events` | `security:read` |
 | `GET /api/fdr`, `/{id}`, `/{id}/documents`, `GET /api/documents/{id}/download` | `fdr:read_own` or `fdr:read_all` |

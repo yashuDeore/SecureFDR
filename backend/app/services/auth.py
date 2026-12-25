@@ -9,13 +9,12 @@ from app.core.config import settings
 from app.core.context import clean, client_ip, user_agent
 from app.core.database import SessionLocal
 from app.core.errors import ApiError
-from app.models import PasswordReset, RefreshToken, User
+from app.models import PasswordReset, RefreshToken, SystemSettings, User
 from app.models.enums import EventCategory, Outcome, Severity
 from app.security import passwords
 from app.security.dependencies import account_usable
 from app.security.tokens import create_access_token, hash_refresh_token, new_refresh_token
-from app.services import audit, mail, security_events, system
-
+from app.services import audit, mail, mfa, security_events, system
 
 log = logging.getLogger("securefdr")
 RESEND_AFTER = timedelta(minutes=2)
@@ -43,7 +42,19 @@ def _issue(db: Session, user: User, family_id: uuid.UUID, expires_at: datetime) 
     return raw
 
 
-def login(db: Session, email: str, password: str) -> tuple[str, str, User, datetime]:
+def _count_failure(db: Session, user: User, rules: SystemSettings) -> bool:
+    """Wrong passwords and wrong codes share one counter. True if this one locked the account."""
+    user.failed_logins += 1
+    if user.failed_logins < rules.login_max_failures:
+        return False
+    user.failed_logins = 0
+    user.locked_until = datetime.now(UTC) + timedelta(minutes=rules.login_lock_minutes)
+    security_events.record(db, "login.account_locked", EventCategory.AUTHENTICATION, Severity.HIGH,
+                           user_id=user.id, detail={"minutes": rules.login_lock_minutes})
+    return True
+
+
+def login(db: Session, email: str, password: str, code: str | None = None) -> tuple[str, str, User, datetime]:
     now = datetime.now(UTC)
     rules = system.current(db)
     # The row lock makes parallel guesses count one by one.
@@ -51,23 +62,26 @@ def login(db: Session, email: str, password: str) -> tuple[str, str, User, datet
     password_ok = passwords.verify_password(password, user.password_hash if user else None)
     locked = bool(user and user.locked_until and user.locked_until > now)
 
-    if user is None or locked or not password_ok or not account_usable(user):
-        reason = ("unknown_account" if user is None else "locked" if locked
+    allowed = user is not None and not locked and password_ok and account_usable(user)
+    second_step = allowed and mfa.enabled(db, user.id)
+    if second_step and not code:
+        # Only someone who knows the password gets here. Failures are not reset until the code is right too.
+        raise ApiError(401, "code_required", "Enter the code from your authenticator app")
+
+    if not allowed or (second_step and not mfa.use_code(db, user.id, code)):
+        reason = ("wrong_code" if allowed else "unknown_account" if user is None else "locked" if locked
                   else "wrong_password" if not password_ok else "inactive")
-        if reason == "wrong_password":
-            user.failed_logins += 1
-            if user.failed_logins >= rules.login_max_failures:
-                user.failed_logins = 0
-                user.locked_until = now + timedelta(minutes=rules.login_lock_minutes)
-                security_events.record(db, "login.account_locked", EventCategory.AUTHENTICATION, Severity.HIGH,
-                                       user_id=user.id, detail={"minutes": rules.login_lock_minutes})
+        if reason in ("wrong_password", "wrong_code"):
+            _count_failure(db, user, rules)
         detail = {"reason": reason, "email": _mask(email)}
         security_events.record(db, "login.failed", EventCategory.AUTHENTICATION,
-                               Severity.MEDIUM if locked else Severity.LOW,
+                               Severity.MEDIUM if locked or allowed else Severity.LOW,
                                user_id=user.id if user else None, detail=detail)
         audit.record(db, "auth.login", outcome=Outcome.FAILURE,
                      target=("users", user.id) if user else None, detail=detail)
         db.commit()
+        if allowed:
+            raise ApiError(401, "invalid_code", "That code is not right, or it was already used")
         raise _bad_credentials()
 
     user.failed_logins, user.locked_until, user.last_login_at = 0, None, now
@@ -82,7 +96,7 @@ def login(db: Session, email: str, password: str) -> tuple[str, str, User, datet
     return create_access_token(user.id, session_id), refresh, user, ends
 
 
-def _lock_user(db: Session, user_id: uuid.UUID) -> User:
+def lock_user(db: Session, user_id: uuid.UUID) -> User:
     """Every change to a user's sessions holds this lock first. Otherwise a refresh running
     beside a revocation could insert a token that the revocation does not see."""
     return db.scalar(select(User).where(User.id == user_id).with_for_update(of=User)
@@ -96,7 +110,7 @@ def _lock_token(db: Session, raw: str | None) -> RefreshToken | None:
     user_id = db.scalar(select(RefreshToken.user_id).where(match))
     if user_id is None:
         return None
-    _lock_user(db, user_id)
+    lock_user(db, user_id)
     return db.scalar(select(RefreshToken).where(match))
 
 
@@ -132,12 +146,14 @@ def revoke_session(db: Session, family_id: uuid.UUID, reason: str) -> None:
                .values(revoked_at=datetime.now(UTC), revoke_reason=reason))
 
 
-def revoke_user_sessions(db: Session, user_id: uuid.UUID, reason: str) -> None:
+def revoke_user_sessions(db: Session, user_id: uuid.UUID, reason: str, keep: uuid.UUID | None = None) -> None:
     """Also cancels an open reset link: whatever ended the sessions must not be undone by an old email."""
     db.execute(select(User.id).where(User.id == user_id).with_for_update())
     db.execute(delete(PasswordReset).where(PasswordReset.user_id == user_id))
-    db.execute(update(RefreshToken).where(RefreshToken.user_id == user_id, RefreshToken.revoked_at.is_(None))
-               .values(revoked_at=datetime.now(UTC), revoke_reason=reason))
+    stmt = update(RefreshToken).where(RefreshToken.user_id == user_id, RefreshToken.revoked_at.is_(None))
+    if keep:
+        stmt = stmt.where(RefreshToken.family_id != keep)
+    db.execute(stmt.values(revoked_at=datetime.now(UTC), revoke_reason=reason))
 
 
 def logout(db: Session, raw: str | None) -> None:
@@ -149,20 +165,26 @@ def logout(db: Session, raw: str | None) -> None:
     db.commit()
 
 
+def confirm(db: Session, user: User, password: str, action: str, code: str | None = None) -> User:
+    """Ask a signed-in user for their password again, and for a code if one is passed.
+
+    Failures are counted under a lock, so a stolen session cannot be used to guess either."""
+    user = lock_user(db, user.id)
+    locked = user.locked_until and user.locked_until > datetime.now(UTC)
+    password_ok = not locked and passwords.verify_password(password, user.password_hash)
+    if password_ok and (code is None or mfa.use_code(db, user.id, code)):
+        return user
+    if _count_failure(db, user, system.current(db)):
+        revoke_user_sessions(db, user.id, "locked")
+    audit.record(db, action, actor=user, outcome=Outcome.FAILURE, target=("users", user.id))
+    db.commit()
+    if password_ok:
+        raise ApiError(400, "invalid_code", "That code is not right, or it was already used")
+    raise ApiError(400, "wrong_password", "The current password is incorrect")
+
+
 def change_password(db: Session, user: User, current: str, new: str) -> None:
-    # Re-read under a lock and count failures, so a stolen session cannot be used to guess the password.
-    user = _lock_user(db, user.id)
-    now = datetime.now(UTC)
-    rules = system.current(db)
-    if (user.locked_until and user.locked_until > now) or not passwords.verify_password(current, user.password_hash):
-        user.failed_logins += 1
-        if user.failed_logins >= rules.login_max_failures:
-            user.failed_logins = 0
-            user.locked_until = now + timedelta(minutes=rules.login_lock_minutes)
-            revoke_user_sessions(db, user.id, "locked")
-        audit.record(db, "auth.password_change", actor=user, outcome=Outcome.FAILURE, target=("users", user.id))
-        db.commit()
-        raise ApiError(400, "wrong_password", "The current password is incorrect")
+    user = confirm(db, user, current, "auth.password_change")
     if problem := passwords.policy_problem(new, user.email):
         raise ApiError(422, "weak_password", problem)
     if passwords.verify_password(new, user.password_hash):
@@ -210,7 +232,7 @@ def _send_reset_link(db: Session, email: str) -> None:
 def reset_password(db: Session, raw: str, new: str) -> None:
     match = PasswordReset.token_hash == hash_refresh_token(raw)
     user_id = db.scalar(select(PasswordReset.user_id).where(match))
-    user = _lock_user(db, user_id) if user_id else None
+    user = lock_user(db, user_id) if user_id else None
     link = db.scalar(select(PasswordReset).where(match).execution_options(populate_existing=True)) if user else None
     if link is None or link.expires_at <= datetime.now(UTC) or not account_usable(user):
         security_events.record(db, "password_reset.invalid_link", EventCategory.AUTHENTICATION, Severity.MEDIUM,
@@ -220,7 +242,8 @@ def reset_password(db: Session, raw: str, new: str) -> None:
     if problem := passwords.policy_problem(new, user.email):
         raise ApiError(422, "weak_password", problem)
     user.password_hash, user.must_change_password = passwords.hash_password(new), False
-    user.failed_logins, user.locked_until = 0, None
+    if not mfa.enabled(db, user.id):  # otherwise each reset would buy more guesses at the code
+        user.failed_logins, user.locked_until = 0, None
     db.flush()
     revoke_user_sessions(db, user.id, "password_reset")
     security_events.record(db, "password_reset.completed", EventCategory.AUTHENTICATION, Severity.LOW, user_id=user.id)

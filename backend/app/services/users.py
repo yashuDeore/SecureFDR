@@ -9,7 +9,7 @@ from app.models import Institution, InstitutionUser, Role, User
 from app.models.enums import EventCategory, RoleName, Severity
 from app.schemas.identity import RoleAssignment, UserCreate, UserUpdate
 from app.security.passwords import hash_password
-from app.services import audit, security_events
+from app.services import audit, mfa, security_events
 from app.services.auth import revoke_user_sessions
 
 _ADMIN_LOCK = 0x5FD2_AD31
@@ -116,3 +116,13 @@ def reset_password(db: Session, actor: User, user: User) -> tuple[User, str]:
     revoke_user_sessions(db, user.id, "password_reset")
     _privileged(db, actor, "user.password_reset", user)
     return user, password
+
+
+def turn_off_mfa(db: Session, actor: User, user: User) -> User:
+    """For someone who lost both their phone and their backup codes."""
+    _not_self(actor, user)
+    if not mfa.remove(db, user.id):
+        raise conflict("Two-step sign-in is already off")
+    revoke_user_sessions(db, user.id, "mfa_removed")
+    _privileged(db, actor, "user.mfa_off", user)
+    return user

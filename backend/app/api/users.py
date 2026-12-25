@@ -76,3 +76,9 @@ def unlock_user(user_id: uuid.UUID, principal: Manager, db: Db):
 def reset_password(user_id: uuid.UUID, principal: Manager, db: Db):
     user, password = users.reset_password(db, principal.user, _load(db, user_id))
     return {"user": user, "temporary_password": password}
+
+
+@router.post("/users/{user_id}/mfa-off", response_model=UserOut)
+def turn_off_mfa(user_id: uuid.UUID, principal: Manager, db: Db):
+    """Ends the user's sessions. Nobody can do this to their own account."""
+    return users.turn_off_mfa(db, principal.user, _load(db, user_id))

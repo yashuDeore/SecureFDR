@@ -6,10 +6,11 @@ from fastapi import APIRouter, BackgroundTasks, Cookie, Depends, Request, Respon
 
 from app.core.config import settings
 from app.core.errors import ApiError
-from app.schemas.identity import (ChangePasswordRequest, ForgotPasswordRequest, LoginRequest, LoginResponse, Me,
-                                  ResetPasswordRequest, TokenResponse)
-from app.security.dependencies import Authenticated, Db
-from app.services import auth
+from app.schemas.identity import (BackupCodes, ChangePasswordRequest, ForgotPasswordRequest, LoginRequest,
+                                  LoginResponse, Me, MfaCodeRequest, MfaConfirmRequest, MfaSetup, MfaSetupRequest,
+                                  MfaStatus, ResetPasswordRequest, TokenResponse)
+from app.security.dependencies import Authenticated, Db, Principal
+from app.services import auth, mfa, mfa_setup
 
 router = APIRouter(prefix="/api/auth", tags=["Authentication"])
 
@@ -32,8 +33,11 @@ def _set_cookie(response: Response, token: str, ends: datetime) -> None:
 
 @router.post("/login", response_model=LoginResponse, dependencies=[Depends(check_origin)])
 def login(body: LoginRequest, response: Response, db: Db):
-    """Returns a short-lived access token; the refresh token is set as an HttpOnly cookie."""
-    access, refresh, user, ends = auth.login(db, body.email, body.password.get_secret_value())
+    """Returns a short-lived access token; the refresh token is set as an HttpOnly cookie.
+
+    With two-step sign-in on, a request without a code gets 401 `code_required`: send it again with one."""
+    access, refresh, user, ends = auth.login(db, body.email, body.password.get_secret_value(),
+                                             body.code.get_secret_value() if body.code else None)
     _set_cookie(response, refresh, ends)
     return {"access_token": access, "expires_in": settings.access_token_minutes * 60,
             "must_change_password": user.must_change_password}
@@ -80,3 +84,41 @@ def forgot_password(body: ForgotPasswordRequest, tasks: BackgroundTasks) -> None
 def reset_password(body: ResetPasswordRequest, db: Db):
     """Uses up the link, unlocks the account and ends every session."""
     auth.reset_password(db, body.token.get_secret_value(), body.new_password.get_secret_value())
+
+
+def _own_password_set(principal: Authenticated) -> Principal:
+    if principal.user.must_change_password:
+        raise ApiError(403, "password_change_required", "Change your temporary password first")
+    return principal
+
+
+Owner = Annotated[Principal, Depends(_own_password_set)]
+
+
+@router.get("/mfa", response_model=MfaStatus)
+def mfa_status(principal: Owner, db: Db):
+    return mfa.status(db, principal.user)
+
+
+@router.post("/mfa/setup", response_model=MfaSetup)
+def start_mfa_setup(body: MfaSetupRequest, principal: Owner, db: Db):
+    """Creates the secret for the authenticator app. Nothing changes at sign-in until it is enabled."""
+    return mfa_setup.setup(db, principal.user, body.password.get_secret_value())
+
+
+@router.post("/mfa/enable", response_model=BackupCodes)
+def mfa_enable(body: MfaCodeRequest, principal: Owner, db: Db):
+    """Needs a code from the app, which proves that it works. Ends the user's other sessions."""
+    return {"backup_codes": mfa_setup.enable(db, principal.user, principal.session_id, body.code.get_secret_value())}
+
+
+@router.post("/mfa/backup-codes", response_model=BackupCodes)
+def mfa_backup_codes(body: MfaConfirmRequest, principal: Owner, db: Db):
+    """Replaces all earlier backup codes."""
+    return {"backup_codes": mfa_setup.renew_backup_codes(db, principal.user, body.password.get_secret_value(),
+                                                   body.code.get_secret_value())}
+
+
+@router.post("/mfa/disable", status_code=204)
+def mfa_disable(body: MfaConfirmRequest, principal: Owner, db: Db):
+    mfa_setup.disable(db, principal.user, body.password.get_secret_value(), body.code.get_secret_value())

@@ -11,7 +11,7 @@ from app.models import Institution, User
 from app.models.enums import RoleName
 from app.schemas.identity import UserCreate
 from app.security.passwords import hash_password, policy_problem
-from app.services import audit, users
+from app.services import audit, mfa, users
 from app.services.auth import revoke_user_sessions
 
 INSTITUTIONS = [
@@ -54,7 +54,7 @@ def seed() -> int:
 
 
 def demo_password() -> int:
-    """Give every demo account a password you choose, and unlock them."""
+    """Give every demo account a password you choose, unlock them and turn two-step sign-in off."""
     if settings.is_production:
         print("This only works on a development copy.")
         return 1
@@ -75,10 +75,11 @@ def demo_password() -> int:
             user.password_hash, user.must_change_password = hash_password(password), False
             user.failed_logins, user.locked_until = 0, None
             db.flush()
+            mfa.remove(db, user.id)
             revoke_user_sessions(db, user.id, "password_reset")
             audit.record(db, "user.password_reset", target=("users", user.id), detail={"via": "command line"})
         db.commit()
-    print(f"Done. {len(accounts)} demo accounts now use your new password and are unlocked:")
+    print(f"Done. {len(accounts)} demo accounts now use your new password. They are unlocked, and two-step sign-in is off:")
     print("\n".join(f"  {u.email}" for u in accounts))
     return 0
 

@@ -48,6 +48,10 @@ raise `RATE_LIMIT_LOGIN` in `.env` for scans, but test the default as well.
 | 37 | Reset link used twice | Reset a password, then open the same link again | 400 `invalid_link` and a security event | Delete the link when it is used |
 | 38 | Reset link poisoning | Send test 36 with a changed `Host` or `X-Forwarded-Host` header and read the email | The link still points to the configured address | Build links from the configuration |
 | 39 | Switching off the lockout | As super admin, `PUT /api/settings` with `login_max_failures` 1000; repeat valid values as an officer | 422, then 403 | Range checks and `require()` |
+| 40 | Skipping the second step | With two-step sign-in on, sign in with the password only, and look for a token or cookie in the reply | 401 `code_required`, no token, no cookie | Issue nothing before the code is checked |
+| 41 | Code used twice | Send the same valid code in two sign-ins, one after the other and at the same time | One succeeds, the other gets `invalid_code` | Store the last accepted time step under a row lock |
+| 42 | Guessing codes | Send wrong codes with the right password, with password-only requests in between | The account locks after 5 wrong codes | Do not reset the counter until the code is right |
+| 43 | Password reset as a way around | Lock the account with wrong codes, reset the password by email, sign in | Still locked, then a code is still asked for | Leave the lock and the second step in place |
 
 For each test, record the date, version, request, response, result and evidence. Only call something a
 vulnerability, or fixed, when your own test shows it.

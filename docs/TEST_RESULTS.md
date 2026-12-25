@@ -2,6 +2,22 @@
 
 Only results from actual runs are recorded here.
 
+## 26 December 2026, two-step sign-in
+
+| Check | Result |
+|---|---|
+| Unit and integration tests on PostgreSQL | **292 passed**. The first full run had 1 failure, a test that ran into the login rate limit itself; it was corrected and its file run again |
+| Codes against the examples published in RFC 6238 | Passed |
+| Migration `0006` up, down and up again | Passed, no difference from the models |
+| Production build of the website | Success |
+| Manual browser run of the production build (Chromium, sample data) | Passed, see below |
+
+Browser run: turning it on with a wrong and a right code, backup codes shown once, sign-in with an app code and with a
+backup code, a wrong code, the lock after five wrong codes, an administrator turning it off, 375 px. The codes were
+calculated by a script in the browser.
+
+Not tested: a real phone app scanning the QR code.
+
 ## 26 December 2026, Docker setup
 
 Docker is not installed on the development computer, so **the containers were never built or started**, and

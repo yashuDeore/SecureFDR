@@ -50,7 +50,7 @@ python backend\scripts\generate_env.py
 docker compose up --build
 ```
 
-`generate_env.py` keeps an existing `.env`. When everything is running, create the demo accounts from a second terminal:
+`generate_env.py` keeps an existing `.env` and only adds a missing `MFA_KEY`. When everything is running, create the demo accounts from a second terminal:
 
 ```powershell
 docker compose exec api python -m app.cli seed
@@ -73,6 +73,11 @@ From `backend`:
 
 The integration suite erases and rebuilds `securefdr_test`, and refuses a database whose name does
 not end in `_test`.
+
+## Lost phone
+
+Sign in with a backup code, or ask another super administrator to turn two-step sign-in off under Users. For the demo
+accounts, `set-demo-password.cmd` also turns it off.
 
 ## Forgot password without a mail server
 

@@ -5,6 +5,7 @@ from sqlalchemy import CheckConstraint, Column, ForeignKey, String, Table, false
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, IdMixin, TimestampMixin
+from app.models.mfa import UserMfa
 
 role_permissions = Table(
     "role_permissions", Base.metadata,
@@ -56,6 +57,12 @@ class User(IdMixin, TimestampMixin, Base):
     role: Mapped[Role] = relationship(lazy="joined")
     membership: Mapped["InstitutionUser | None"] = relationship(
         back_populates="user", lazy="joined", cascade="all, delete-orphan")
+
+    mfa: Mapped["UserMfa | None"] = relationship("UserMfa", lazy="joined", viewonly=True)
+
+    @property
+    def mfa_enabled(self) -> bool:
+        return bool(self.mfa and self.mfa.enabled_at)
 
     @property
     def institution(self) -> Institution | None:

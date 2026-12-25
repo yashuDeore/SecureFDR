@@ -7,6 +7,10 @@ Covers what is implemented now.
 | Stolen password database | Argon2id, 64 MiB, 3 passes; rehash when parameters change | `security/passwords.py` |
 | Password guessing | 5 failures lock the account for 15 minutes (both adjustable); 10 logins per minute per IP | `services/auth.py`, `middleware/http.py` |
 | Account enumeration | Same reply for unknown, locked, disabled and wrong password; dummy hash evens out timing | `services/auth.py` |
+| Stolen password | Optional second step: codes from an authenticator app, each accepted once, within 30 seconds of its time | `services/mfa.py`, `security/totp.py` |
+| Guessing the code | Wrong codes count towards the same lock as wrong passwords; a correct password alone does not reset the count, and neither does a password reset | `services/auth.py` |
+| Stolen database and two-step sign-in | App secrets encrypted with AES-256-GCM and bound to their user; backup codes stored as keyed hashes; the key is only in `.env` | `security/totp.py` |
+| Borrowed browser changes the second step | Setup asks for the password; turning it off or making new backup codes needs password and code | `services/mfa_setup.py` |
 | Accounts revealed by "forgot password" | Same reply for every address; the account is looked up after the reply is sent; one email per account every 2 minutes | `services/auth.py` |
 | Stolen or guessed reset link | 384-bit random token stored only as a hash; works once, for 30 minutes; a newer link, password change, deactivation or role change cancels it; the token follows a `#`, so it stays out of server logs | `services/auth.py` |
 | Reset link pointing to another site | The address comes from the configuration, never from the request | `services/auth.py` |
@@ -59,7 +63,12 @@ Covers what is implemented now.
 - **The application role owns its tables**, so it could drop the audit trigger. Production should run
   migrations as a separate owner role.
 - **Changing `AUDIT_HMAC_KEY` invalidates existing entries.** There is no key rotation yet.
-- No multi-factor authentication yet. Anyone who can read a user's email can reset that user's password.
+- **Two-step sign-in is optional**, also for administrators. Without it, anyone who can read a user's email can
+  reset that user's password and sign in.
+- **Two-step sign-in does not stop live phishing.** A fake site can pass on a code within its 30 seconds.
+  Passkeys would prevent that.
+- **Changing `MFA_KEY` makes stored app secrets unreadable**, and those users cannot sign in until an administrator
+  turns their second step off. There is no key rotation yet.
 - **A development copy without a mail server writes reset links to the `outbox` folder** in plain text. Production
   never does this; without a mail server it sends nothing.
 - Two refreshes at once with the same cookie look like token theft and end the session. The website

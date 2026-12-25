@@ -11,7 +11,8 @@ if not exist "%VENV%\Scripts\python.exe" (
   python -m venv "%VENV%" || goto failed
 )
 "%VENV%\Scripts\python.exe" -m pip install -q --disable-pip-version-check -r backend\requirements-dev.txt || goto failed
-if not exist .env ("%VENV%\Scripts\python.exe" backend\scripts\generate_env.py || goto failed)
+rem Creates .env, or adds a secret that a newer version needs. Existing values stay as they are.
+"%VENV%\Scripts\python.exe" backend\scripts\generate_env.py || goto failed
 if not exist frontend\node_modules (
   echo Installing the website packages...
   pushd frontend & call npm ci --no-fund --no-audit & popd
