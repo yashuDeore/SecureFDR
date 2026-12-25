@@ -2,6 +2,24 @@
 
 Only results from actual runs are recorded here.
 
+## 26 December 2026, public demo online
+
+Checked from outside against the running demo on Render with a Neon database.
+
+| Check | Result |
+|---|---|
+| `deploy/Dockerfile` | Built and started by Render |
+| Database over an encrypted, checked connection | Works, the health check reads from it |
+| Plain HTTP | Redirected to HTTPS |
+| Security headers on pages and API | Present |
+| Four protected API addresses without signing in | 401 |
+| `/.env`, `/docs`, `/openapi.json`, `/render.yaml` | Only the normal website page |
+| Sign-in request from a foreign website | 403 |
+| Forged `CF-Connecting-IP` | 403, the request does not reach the app |
+| Sign-in limit with a changing `X-Forwarded-For` | Still limited (429) |
+
+**Not tested online:** signing in, uploading and reading a receipt, and photos or scans with Tesseract.
+
 ## 26 December 2026, preparing the public demo
 
 | Check | Result |
@@ -15,7 +33,7 @@ Only results from actual runs are recorded here.
 | Browser look at sign-in, dashboard and deposit list (Chromium) | Passed |
 
 **Not tested at this point:** building `deploy/Dockerfile`, an encrypted connection to a hosted database, and whether
-Render's `CF-Connecting-IP` can be forged. These need the real services.
+Render's `CF-Connecting-IP` can be forged. These need the real services. They were checked later, see above.
 
 ## 26 December 2026, two-step sign-in required for staff
 

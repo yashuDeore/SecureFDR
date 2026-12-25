@@ -87,7 +87,7 @@ To try an upload, use the fictional receipt `samples/sample-fdr-receipt.pdf`.
 - The virus check on uploads is a prototype, not a real scanner.
 - Reading photos and scans needs Tesseract and has not been tested with it.
 - Email has not been sent through a real mail server.
-- The Docker setup covers the whole project, but has never been started with Docker.
+- The Docker Compose setup for one computer has never been started. The single container for the online demo has.
 - Institutions choose whether to use two-step sign-in. The website has no automated tests yet.
 
 More are listed in [Security design](docs/SECURITY.md#known-limits).
