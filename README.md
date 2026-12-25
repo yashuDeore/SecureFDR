@@ -1,99 +1,87 @@
 # SecureFDR
 
-Secure Security Deposit and Fixed Deposit Receipt management. A portfolio project based on the
-AICTE problem statement "Streamline of Security Deposit/FDR Portal". It is **not** affiliated with
-AICTE or any bank, and every bank check in it is simulated.
+A web application where colleges submit their fixed deposit receipts (FDRs) as security deposits, and officers
+verify, renew and release them. It is built as an application security project: each protection is
+documented with the threat it answers and a test case you can repeat.
 
-## Status
+**React · FastAPI · PostgreSQL · 273 automated server tests**
 
-| Module | State |
+> Portfolio project based on the AICTE problem statement "Streamline of Security Deposit/FDR Portal". It is not
+> affiliated with AICTE or any bank. Every bank check is simulated, and all names and figures shown are invented.
+
+![Dashboard with the value of current deposits, a chart of upcoming maturities and deposits by status](docs/images/dashboard.jpg)
+
+## What it does
+
+| Role | Can do |
 |---|---|
-| 1. Backend foundation, schema, authentication, RBAC, audit log | Built and tested on PostgreSQL. See [test results](docs/TEST_RESULTS.md) |
-| 2. FDR records, submission workflow, secure document upload | Built and tested on PostgreSQL |
-| 3. Verification queue, approve/reject, simulated bank check, document reading | Built and tested on PostgreSQL. Reading photos and scans needs Tesseract and has not been tested with it |
-| 4. Renewals, releases, notifications | Built and tested on PostgreSQL. Email copies are optional and have only been tested against a stand-in mail server |
-| 5. React frontend | Built for the finished modules: sign-in, dashboard, FDRs, documents, verification queue, bank checks, renewals, releases, notifications, reports, institutions, users, security monitoring, audit log, settings, password reset, profile |
-| 6. Security charts, reports, settings, full VAPT guide | Security dashboard, CSV reports, settings and password reset built and tested; reset emails have not been sent through a real mail server. The full guide is not finished |
+| Institution | Submit deposits with their receipts, follow their status, ask for renewal or release |
+| Verification officer | Review receipts, ask the bank, approve or reject, decide on renewals and releases |
+| Bank desk (simulated) | Confirm whether a receipt's details match |
+| Super administrator | Manage institutions, users and settings; watch security events and the audit log |
 
-## Quick start (Windows)
+The application reads a PDF receipt and points out differences from the form. It never decides: a person does.
 
-With PostgreSQL and Node.js installed and `create_db.py` already run once (see below), start everything with:
+![Comparison of the form and the receipt, with a different deposit amount highlighted](docs/images/document-comparison.jpg)
+
+## Security highlights
+
+- **One college cannot reach another's data.** Every query is limited to the caller's institution. Another
+  college's deposit returns the same 404 as one that does not exist, and raises an alert.
+- **Sessions can be revoked at once.** Short-lived access tokens stay in memory. Refresh tokens work once, and
+  reusing one ends the session.
+- **Nobody approves their own work.** The person who entered a deposit cannot verify it, and whoever asks for a
+  renewal or release cannot decide on it.
+- **Uploads are private.** Type and content must agree, files get random names, and each download is
+  checked, logged and compared with its SHA-256 hash.
+- **The audit log shows tampering.** Entries form an HMAC chain, and the database refuses edits.
+- **Password reset gives nothing away.** The reply is the same for every address, and links work once.
+
+The full list of threats, controls and code locations is in [Security design](docs/SECURITY.md).
+
+![Security monitoring with alerts per day and the most frequent alerts](docs/images/security-monitoring.jpg)
+
+![Audit log after a check for tampering found no changes](docs/images/audit-log.jpg)
+
+## Security testing
+
+- [39 test cases](docs/SECURITY_TESTING.md), each with steps, the secure result and the fix if it fails
+- [A lab](docs/LAB.md) for attacking your own copy: IDOR, broken access control, mass assignment, forged tokens
+  and password guessing
+- [Assessment report](docs/VAPT_REPORT.md), in progress: 1 of 5 manual attacks recorded so far
+- [Results of automated tests and browser runs](docs/TEST_RESULTS.md), including what was not tested
+
+## Architecture
+
+```mermaid
+flowchart LR
+    B[Browser<br>React] -->|HTTPS in production| A[API<br>FastAPI]
+    A --> D[(PostgreSQL)]
+    A --> S[Private document storage]
+    A --> R[Separate process<br>reads PDFs]
+    A -.->|optional| M[Mail server]
+```
+
+One API with separate modules for routes, rules, permissions and data. The reasons behind the main decisions are
+in [Architecture](docs/ARCHITECTURE.md).
+
+## Run it on Windows
+
+Follow [Set up SecureFDR](docs/SETUP.md) once. After that, one command starts everything and opens
+http://localhost:5173:
 
 ```powershell
 .\start.cmd
 ```
 
-It opens http://localhost:5173. Press Ctrl+C in its window to stop. Its Python environment is kept in
-`%USERPROFILE%\.securefdr-venv`.
+To try an upload, use the fictional receipt `samples/sample-fdr-receipt.pdf`.
 
-To try an upload, use `samples/sample-fdr-receipt.pdf` (fictional). PDFs with real text are read without extra
-software. Photos and scans also need [Tesseract](https://github.com/tesseract-ocr/tesseract); without it the
-page asks the officer to compare by eye.
+## Known limits
 
-To practise attacking your own copy, run `security-lab.cmd` and follow [the lab](docs/LAB.md). Record your results in
-[the report](docs/VAPT_REPORT.md).
+- The virus check on uploads is a prototype, not a real scanner.
+- Reading photos and scans needs Tesseract and has not been tested with it.
+- Email has not been sent through a real mail server.
+- Docker runs only the API and database, and has not been tested.
+- There is no multi-factor authentication, and the website has no automated tests yet.
 
-**Forgot password without a mail server:** a development copy saves the message as a text file in the `outbox`
-folder. Open the newest file and copy its link into the browser. Delete old files when you are done.
-
-## Set up step by step (Windows, PowerShell)
-
-You need Python 3.14, PostgreSQL 16 or later and Node.js 22.12 or later. Run everything from `backend`.
-
-```powershell
-winget install --id PostgreSQL.PostgreSQL.17 --interactive
-```
-
-Choose a superuser password in the installer and keep port 5432. Then:
-
-```powershell
-python -m venv .venv
-.\.venv\Scripts\python -m pip install -r requirements-dev.txt
-.\.venv\Scripts\python scripts\generate_env.py
-.\.venv\Scripts\python scripts\create_db.py
-.\.venv\Scripts\python -m alembic upgrade head
-.\.venv\Scripts\python -m app.cli seed
-.\.venv\Scripts\python -m uvicorn app.main:app --port 8000 --no-proxy-headers
-```
-
-`create_db.py` asks for the superuser password once, then creates a non-superuser role and two
-databases, `securefdr` and `securefdr_test`. Open http://localhost:8000/docs for the API.
-
-Demo accounts start with the password `SEED_PASSWORD` in `.env`. Run `.\set-demo-password.cmd` to choose
-your own and unlock them all. The accounts are: `superadmin@example.com`,
-`officer@example.com`, `bank@example.com`, `pune.admin@example.com`, `chennai.admin@example.com`.
-
-For the website, run this in a second terminal from `frontend`, then open http://localhost:5173:
-
-```powershell
-npm ci
-npm run dev
-```
-
-Keep `--no-proxy-headers`. Without it Uvicorn trusts `X-Forwarded-For` from localhost, and anyone
-testing locally could dodge the rate limits with a forged header.
-
-## Run it with Docker
-
-```powershell
-python backend\scripts\generate_env.py
-docker compose up --build
-docker compose exec api python -m app.cli seed
-```
-
-Docker runs only the API and database so far, and has not been tested yet. If port 5432 is taken, change `DB_PORT` in `.env`.
-
-## Test
-
-```powershell
-.\.venv\Scripts\python -m pytest tests\unit
-.\.venv\Scripts\python -m pytest tests\integration
-```
-
-The integration suite erases and rebuilds `securefdr_test`, and refuses a database whose name does
-not end in `_test`.
-
-## Documentation
-
-[Architecture](docs/ARCHITECTURE.md) · [Security](docs/SECURITY.md) ·
-[Security testing](docs/SECURITY_TESTING.md) · [Test results](docs/TEST_RESULTS.md)
+More are listed in [Security design](docs/SECURITY.md#known-limits).
