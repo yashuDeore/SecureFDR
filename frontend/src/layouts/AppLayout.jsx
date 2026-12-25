@@ -2,6 +2,7 @@ import { Bell, LogOut, Menu, UserRound, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { NavLink, useLocation } from "react-router";
 
+import icon from "../assets/icon.png";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useApi } from "../hooks/useApi.js";
 import { ROLES } from "../utils/format.js";
@@ -9,7 +10,7 @@ import { NAV } from "./nav.js";
 
 export const Logo = () => (
   <span className="flex items-center gap-2.5 text-lg font-semibold text-white">
-    <img src="/favicon.svg" alt="" width="28" height="28" className="rounded-md ring-1 ring-white/25" />SecureFDR
+    <img src={icon} alt="" width="36" height="36" />SecureFDR
   </span>
 );
 
@@ -40,7 +41,7 @@ export default function AppLayout({ children }) {
   useEffect(() => { setOpen(false); window.scrollTo(0, 0); }, [pathname]);
 
   return (
-    <div className="min-h-screen lg:pl-60">
+    <div className="flex min-h-screen flex-col lg:pl-60">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-white focus:px-3 focus:py-2">Skip to content</a>
       <div className="flex items-center justify-between bg-navy-900 px-4 py-3 lg:hidden">
         <Logo />
@@ -70,7 +71,8 @@ export default function AppLayout({ children }) {
           <button type="button" onClick={() => logout().catch(() => {})} className={`${item({})} mt-1 w-full`}><LogOut size={18} aria-hidden />Sign out</button>
         </div>
       </aside>
-      <main id="main" className="mx-auto max-w-7xl px-4 py-6 sm:px-8 sm:py-8">{children}</main>
+      <main id="main" className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-8 sm:py-8">{children}</main>
+      <footer className="border-t border-line px-4 py-4 text-xs text-muted sm:px-8">SecureFDR by YashuDeore. Student project, not affiliated with AICTE or any bank.</footer>
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 
+import fullLogo from "../assets/logo.webp";
 import { CodeField } from "../components/TwoStep.jsx";
 import { Alert, Button, PasswordField, TextField } from "../components/ui.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
@@ -13,7 +14,10 @@ export function AuthPage({ title, children }) {
   return (
     <div className="grid min-h-screen lg:grid-cols-[5fr_6fr]">
       <div className="flex flex-col justify-between bg-navy-900 p-6 text-white lg:p-12">
-        <Logo />
+        <Link to="/" aria-label="SecureFDR, home page" className="self-start">
+          <span className="lg:hidden"><Logo /></span>
+          <img src={fullLogo} alt="" width="960" height="263" className="hidden h-auto w-80 lg:block" />
+        </Link>
         <div className="hidden max-w-md lg:block">
           <p className="text-4xl font-semibold leading-tight">Every institutional deposit, accounted for.</p>
           <p className="mt-4 text-navy-200">Submit fixed deposit receipts, follow their verification and see what matures next.</p>

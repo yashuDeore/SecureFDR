@@ -47,7 +47,6 @@ def test_website_pages(tmp_path):
     (tmp_path / "assets").mkdir()
     (tmp_path / "assets" / "app-1.js").write_text("1")
     (tmp_path / "index.html").write_text("the website")
-    (tmp_path / "favicon.svg").write_text("<svg/>")
     (tmp_path.parent / "secret.txt").write_text("private")
     app = FastAPI()
     errors.install(app)

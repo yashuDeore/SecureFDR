@@ -20,10 +20,6 @@ class Assets(StaticFiles):
 def install(app: FastAPI, folder: Path) -> None:
     app.mount("/assets", Assets(directory=folder / "assets"))
 
-    @app.get("/favicon.svg", include_in_schema=False)
-    def favicon():
-        return FileResponse(folder / "favicon.svg")
-
     # Added last: every address that is not the API's is a page of the website.
     @app.api_route("/{path:path}", methods=["GET", "HEAD"], include_in_schema=False)
     def page(path: str):

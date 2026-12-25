@@ -17,6 +17,7 @@
 
 @layer base {
   html { color-scheme: light; }
+  @media (prefers-reduced-motion: no-preference) { html:has(#how-it-works) { scroll-behavior: smooth; } }
   body { @apply bg-paper text-ink antialiased; }
   h1, h2, h3 { text-wrap: balance; }
   :focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }

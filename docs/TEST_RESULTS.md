@@ -2,6 +2,12 @@
 
 Only results from actual runs are recorded here.
 
+## 26 December 2026, public home page
+
+New home page with a header and footer, and a new logo. The production build succeeded, the unit tests passed, and the
+page was viewed at 1280 and 375 pixels wide (Chromium). Signing in from it and signing out worked. The database tests
+were not run again, because only the website and the way it is served changed.
+
 ## 26 December 2026, public demo online
 
 Checked from outside against the running demo on Render with a Neon database.

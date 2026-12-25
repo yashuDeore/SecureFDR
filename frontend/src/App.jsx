@@ -7,6 +7,7 @@ import { useAuth } from "./context/AuthContext.jsx";
 import AppLayout from "./layouts/AppLayout.jsx";
 import { P, homeFor } from "./layouts/nav.js";
 import ChangePassword from "./pages/ChangePassword.jsx";
+import Home from "./pages/Home.jsx";
 import { ForgotPassword, Login } from "./pages/Login.jsx";
 import ResetPassword from "./pages/ResetPassword.jsx";
 import SetUpTwoStep from "./pages/SetUpTwoStep.jsx";
@@ -52,6 +53,7 @@ export default function App() {
   if (!user) {
     return (
       <Routes>
+        <Route path="/" element={<Home />} />
         <Route path="/login" element={<Login />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="*" element={<Navigate to="/login" replace state={left ? null : { from: location }} />} />
