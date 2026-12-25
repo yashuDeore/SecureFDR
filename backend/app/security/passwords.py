@@ -4,9 +4,11 @@ from threading import BoundedSemaphore
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
 
+from app.core.config import settings
+
 _hasher = PasswordHasher(time_cost=3, memory_cost=64 * 1024, parallelism=4)
 # Each hash uses 64 MiB. The cap stops a burst of logins from exhausting memory.
-_slots = BoundedSemaphore(4)
+_slots = BoundedSemaphore(settings.password_slots)
 
 MIN_LENGTH, MAX_LENGTH = 12, 128
 _COMMON = ("password", "qwerty", "letmein", "welcome", "admin", "securefdr", "aicte",

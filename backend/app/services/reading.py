@@ -61,7 +61,7 @@ def read(db: Session, principal: Principal, document_id: uuid.UUID) -> FdrDocume
         raise conflict("Only files that passed the check can be read", "not_clean")
     if doc.ocr_status == OcrStatus.COMPLETED:
         return doc
-    data, mime = files.load(doc.stored_name, doc.sha256), doc.mime_type
+    data, mime = files.load(db, doc.stored_name, doc.sha256), doc.mime_type
     if data is None:
         raise ApiError(409, "document_unavailable", "The stored document is missing or was altered")
     db.commit()  # give the database connection back while the worker runs

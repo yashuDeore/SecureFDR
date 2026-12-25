@@ -62,6 +62,8 @@ the browser sees one origin. Folders: `pages`, `layouts`, `components`, `hooks`,
 
 - **Only `services/workflow.py` changes an FDR's status**, using a fixed table of allowed moves and a row
   lock. No request schema contains a status field.
+- **The public demo is one container.** `deploy/Dockerfile` lets the API serve the website, because free hosts give one
+  small program and no lasting disk. Receipts then live in `document_files` and disappear with their document's row.
 - **Drafts are hidden from officers.** An FDR can be edited while it is a draft or after rejection.
 
 ## Tables
@@ -69,7 +71,7 @@ the browser sees one origin. Folders: `pages`, `layouts`, `components`, `hooks`,
 `users`, `roles`, `permissions`, `role_permissions`, `institutions`, `institution_users`,
 `refresh_tokens`, `fdr_records`, `fdr_documents`, `fdr_verifications`, `bank_checks`, `fdr_renewals`,
 `release_requests`, `notifications`, `audit_logs`, `security_events`,
-`password_resets`, `system_settings`, `user_mfa`, `mfa_backup_codes`.
+`password_resets`, `system_settings`, `user_mfa`, `mfa_backup_codes`, `document_files`.
 
 ## API so far
 

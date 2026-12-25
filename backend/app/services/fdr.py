@@ -127,7 +127,7 @@ def add_document(db: Session, principal: Principal, fdr_id: uuid.UUID, filename:
     if len(existing) >= MAX_DOCUMENTS:
         raise conflict(f"An FDR can have at most {MAX_DOCUMENTS} documents", "too_many_documents")
 
-    stored = files.store(data)
+    stored = files.store(db, data)
     try:
         doc = FdrDocument(fdr_id=fdr.id, uploaded_by=principal.user.id, stored_name=stored,
                           original_name=checked.name, mime_type=checked.mime, size_bytes=len(data),
@@ -161,7 +161,7 @@ def _document(db: Session, principal: Principal, document_id: uuid.UUID) -> tupl
 
 def read_document(db: Session, principal: Principal, document_id: uuid.UUID) -> tuple[FdrDocument, bytes]:
     doc, _ = _document(db, principal, document_id)
-    data = files.load(doc.stored_name, doc.sha256)
+    data = files.load(db, doc.stored_name, doc.sha256)
     if data is None:
         security_events.record(db, "document.integrity_failure", EventCategory.DOCUMENT, Severity.CRITICAL,
                                user_id=principal.user.id, detail={"document_id": str(doc.id)})

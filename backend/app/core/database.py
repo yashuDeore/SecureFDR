@@ -12,7 +12,7 @@ engine = create_engine(
     max_overflow=10,
     pool_pre_ping=True,
     hide_parameters=True,  # keep bound values out of logs and tracebacks
-    connect_args={"timeout": 30},
+    connect_args=settings.database_options,
 )
 SessionLocal = sessionmaker(engine, expire_on_commit=False)
 

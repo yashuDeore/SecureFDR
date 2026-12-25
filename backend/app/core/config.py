@@ -1,10 +1,11 @@
+import ssl
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import SecretStr, model_validator
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from sqlalchemy import URL
+from sqlalchemy import URL, make_url
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
@@ -18,7 +19,9 @@ class Settings(BaseSettings):
     db_port: int = 5432
     db_name: str = "securefdr"
     db_user: str = "securefdr"
-    db_password: SecretStr
+    db_password: SecretStr = SecretStr("")
+    # A hosted database gives one address with everything in it. It replaces the DB_ values and always uses TLS.
+    hosted_database: SecretStr = Field(SecretStr(""), validation_alias="DATABASE_URL")
 
     jwt_secret: SecretStr
     audit_hmac_key: SecretStr
@@ -38,7 +41,16 @@ class Settings(BaseSettings):
     rate_limit_upload: int = 20
     max_body_bytes: int = 1024 * 1024
     max_upload_bytes: int = 10 * 1024 * 1024
+    # "database" is for hosts that lose their files at every restart.
+    document_storage: Literal["disk", "database"] = "disk"
     storage_dir: Path = REPO_ROOT / "storage"
+
+    # Name of the header in which the host's own proxy puts the visitor's address. Set it only when that proxy
+    # always overwrites the header and nothing can reach the API around it; otherwise addresses can be forged.
+    client_ip_header: str = ""
+    website_dir: Path | None = None  # the built website, when the API also serves it
+    demo_mode: bool = False  # a public copy with invented data; allows the demo accounts in production
+    password_slots: int = Field(4, ge=1)  # hashes at the same time, 64 MiB each
 
     tesseract_path: str = ""  # empty: look in the usual places
     read_timeout_seconds: int = 25
@@ -54,6 +66,8 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _check_security(self) -> "Settings":
+        if not self.db_password.get_secret_value() and not self.hosted_database.get_secret_value():
+            raise ValueError("Set DB_PASSWORD or DATABASE_URL")
         keys = [k.get_secret_value() for k in (self.jwt_secret, self.audit_hmac_key, self.mfa_key)]
         if min(map(len, keys)) < 32:
             raise ValueError("JWT_SECRET, AUDIT_HMAC_KEY and MFA_KEY must each be at least 32 characters")
@@ -72,10 +86,19 @@ class Settings(BaseSettings):
 
     @property
     def database_url(self) -> URL:
+        if hosted := self.hosted_database.get_secret_value().strip():
+            # Options such as sslmode are for other drivers. database_options() asks for more than they do.
+            return make_url(hosted).set(drivername="postgresql+pg8000", query={})
         return URL.create(
             "postgresql+pg8000", self.db_user, self.db_password.get_secret_value(),
             self.db_host, self.db_port, self.db_name,
         )
+
+    @property
+    def database_options(self) -> dict:
+        """A hosted database is reached over the internet: encrypted, with its certificate and name checked."""
+        hosted = self.hosted_database.get_secret_value().strip()
+        return {"timeout": 30} | ({"ssl_context": ssl.create_default_context()} if hosted else {})
 
 
 @lru_cache

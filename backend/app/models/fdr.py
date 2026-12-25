@@ -2,7 +2,7 @@ import uuid
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import (CheckConstraint, ForeignKey, Identity, Index, Integer, Numeric, String, Text,
+from sqlalchemy import (CheckConstraint, ForeignKey, Identity, Index, Integer, LargeBinary, Numeric, String, Text,
                         UniqueConstraint, text)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -65,6 +65,15 @@ class FdrDocument(IdMixin, TimestampMixin, Base):
     scan_engine: Mapped[str | None] = mapped_column(String(64))
     ocr_status: Mapped[OcrStatus] = mapped_column(str_enum(OcrStatus, "ocr_status"), default=OcrStatus.PENDING)
     ocr_fields: Mapped[dict | None] = mapped_column(JSONB)
+
+
+class DocumentFile(Base):
+    """File contents, only used with DOCUMENT_STORAGE=database. Removed together with the document."""
+    __tablename__ = "document_files"
+    stored_name: Mapped[str] = mapped_column(
+        ForeignKey("fdr_documents.stored_name", ondelete="CASCADE", deferrable=True, initially="DEFERRED"),
+        primary_key=True)
+    content: Mapped[bytes] = mapped_column(LargeBinary)
 
 
 class FdrVerification(IdMixin, TimestampMixin, Base):

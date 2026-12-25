@@ -1,0 +1,12 @@
+# For deploy/Dockerfile, which copies from the whole project. Everything is left out unless named here.
+*
+!backend/requirements.txt
+!backend/alembic.ini
+!backend/migrations
+!backend/app
+!frontend
+!deploy/start.sh
+frontend/node_modules
+frontend/dist
+**/__pycache__
+**/.env*

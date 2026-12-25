@@ -7,7 +7,7 @@ from starlette.middleware.cors import CORSMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.api import auth, dashboard, fdr, institutions, monitoring, notifications, reports, requests, settings as system_settings, users, verification
-from app.core import errors
+from app.core import errors, website
 from app.core.config import settings
 from app.middleware.http import BodyLimitMiddleware, RateLimitMiddleware, RequestContextMiddleware
 from app.security.dependencies import Db
@@ -49,3 +49,7 @@ for module in (auth, institutions, users, fdr, verification, requests, notificat
 def health(db: Db):
     db.execute(text("SELECT 1"))
     return {"status": "ok"}
+
+
+if settings.website_dir:
+    website.install(app, settings.website_dir)

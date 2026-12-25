@@ -1,4 +1,5 @@
 """ASGI middleware: request context, safe 500s, security headers, body limit, rate limits."""
+import ipaddress
 import logging
 import re
 import time
@@ -26,6 +27,27 @@ _DOCS_CSP = ("default-src 'none'; frame-ancestors 'none'; connect-src 'self'; im
              "script-src 'unsafe-inline' https://cdn.jsdelivr.net")
 
 
+# The rules for scripts and styles are in the page itself; this one only works as a header.
+_SITE_CSP = "frame-ancestors 'none'"
+
+
+def _visitor(scope) -> str | None:
+    """The socket's address, or the one from the host's own proxy when CLIENT_IP_HEADER names its header.
+    Any other forwarded header is ignored, because clients can forge it."""
+    if settings.client_ip_header:
+        try:
+            return str(ipaddress.ip_address(Headers(scope=scope).get(settings.client_ip_header, "").strip()))
+        except ValueError:
+            pass
+    return scope["client"][0] if scope.get("client") else None
+
+
+def _csp(path: str) -> str:
+    if path in DOC_PATHS and not settings.is_production:
+        return _DOCS_CSP
+    return _SITE_CSP if settings.website_dir and not path.startswith("/api") else _API_CSP
+
+
 class RequestContextMiddleware:
     def __init__(self, app):
         self.app = app
@@ -35,8 +57,7 @@ class RequestContextMiddleware:
             return await self.app(scope, receive, send)
         rid = str(uuid.uuid4())
         request_id.set(rid)
-        # The socket peer address. Forwarded headers are ignored because clients can forge them.
-        client_ip.set(clean(scope["client"][0], 64) if scope.get("client") else None)
+        client_ip.set(clean(_visitor(scope), 64))
         user_agent.set(clean(Headers(scope=scope).get("user-agent"), 255))
         request_line.set(clean(f"{scope['method']} {scope['path']}", 300))
         started = False
@@ -52,8 +73,10 @@ class RequestContextMiddleware:
                 h["Referrer-Policy"] = "no-referrer"
                 h["Cross-Origin-Resource-Policy"] = "same-site"
                 h["Permissions-Policy"] = "camera=(), geolocation=(), microphone=()"
-                h["Content-Security-Policy"] = _DOCS_CSP if scope["path"] in DOC_PATHS else _API_CSP
+                h["Content-Security-Policy"] = _csp(scope["path"])
                 h.setdefault("Cache-Control", "no-store")
+                if settings.demo_mode:
+                    h["X-Robots-Tag"] = "noindex, nofollow"
                 if settings.is_production:
                     h["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
             await send(message)

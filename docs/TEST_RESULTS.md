@@ -2,6 +2,21 @@
 
 Only results from actual runs are recorded here.
 
+## 26 December 2026, preparing the public demo
+
+| Check | Result |
+|---|---|
+| Unit and integration tests on PostgreSQL | **304 passed**, 0 failed, in five parallel groups |
+| Unit tests again after a small change to the rules for `/docs` | Passed |
+| Migration `0008` up, down and up again | Passed, no difference from the models |
+| `deploy/start.sh` in production mode on the development computer | Started, created the demo accounts |
+| Upload, download and reading of a receipt kept in the database | Passed, nothing written to disk |
+| Sign-in limit per visitor address, with forged `X-Forwarded-For` values | Refused after 10 tries, another visitor not affected |
+| Browser look at sign-in, dashboard and deposit list (Chromium) | Passed |
+
+**Not tested at this point:** building `deploy/Dockerfile`, an encrypted connection to a hosted database, and whether
+Render's `CF-Connecting-IP` can be forged. These need the real services.
+
 ## 26 December 2026, two-step sign-in required for staff
 
 | Check | Result |

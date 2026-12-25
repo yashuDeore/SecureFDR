@@ -1,0 +1,30 @@
+# Public demo copy on Render's free plan. The database is a free Neon project. See docs/DEPLOYMENT.md.
+services:
+  - type: web
+    name: securefdr
+    runtime: docker
+    dockerfilePath: ./deploy/Dockerfile
+    dockerContext: .
+    plan: free
+    region: singapore
+    branch: main
+    # New versions go online only when someone clicks "Manual Deploy".
+    autoDeployTrigger: "off"
+    envVars:
+      - { key: APP_ENV, value: production }
+      - { key: DEMO_MODE, value: "true" }
+      - { key: COOKIE_SECURE, value: "true" }
+      # Files on the free plan disappear at every restart.
+      - { key: DOCUMENT_STORAGE, value: database }
+      # Render's traffic passes through Cloudflare, which sets this header itself.
+      - { key: CLIENT_IP_HEADER, value: CF-Connecting-IP }
+      # Little memory and a slow processor.
+      - { key: PASSWORD_SLOTS, value: "1" }
+      - { key: READ_TIMEOUT_SECONDS, value: "60" }
+      # Made by Render, never seen in this file.
+      - { key: JWT_SECRET, generateValue: true }
+      - { key: AUDIT_HMAC_KEY, generateValue: true }
+      - { key: MFA_KEY, generateValue: true }
+      # Render asks for these two once, in the browser.
+      - { key: DATABASE_URL, sync: false }
+      - { key: SEED_PASSWORD, sync: false }

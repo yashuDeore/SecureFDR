@@ -2,10 +2,10 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from app.core.config import settings
-from app.models import FdrDocument, FdrRecord
+from app.models import DocumentFile, FdrDocument, FdrRecord
 from app.models.enums import AdminStatus, VerificationStatus
 
 from .conftest import audits, events, sign_in
@@ -175,6 +175,23 @@ def test_altered_file_is_not_served(client, db, world):
     row.stored_name = "../../.env"  # even an altered database row cannot reach other files
     db.commit()
     assert client.get(f"/api/documents/{doc['id']}/download", headers=h).status_code == 409
+
+
+def test_files_can_live_in_the_database(client, db, world, monkeypatch):
+    monkeypatch.setattr(settings, "document_storage", "database")
+    h = sign_in(client, world.a_admin)
+    f = new(client, h)
+    doc = upload(client, h, f["id"]).json()
+    url = f"/api/documents/{doc['id']}/download"
+    assert client.get(url, headers=h).content == PDF
+    stored = db.get(FdrDocument, uuid.UUID(doc["id"])).stored_name
+    assert not (settings.storage_dir / stored).exists()
+    assert client.get(url, headers=sign_in(client, world.b_admin)).status_code == 404
+    db.execute(update(DocumentFile).where(DocumentFile.stored_name == stored).values(content=PDF + b"tampered"))
+    db.commit()
+    assert client.get(url, headers=h).status_code == 409
+    assert client.delete(f"/api/documents/{doc['id']}", headers=h).status_code == 204
+    assert db.scalar(select(DocumentFile.stored_name).where(DocumentFile.stored_name == stored)) is None
 
 
 def test_size_limits(client, world):

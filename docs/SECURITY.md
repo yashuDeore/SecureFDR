@@ -53,11 +53,13 @@ Covers what is implemented now.
 - **The document reader is isolated, not sandboxed.** It runs as the same system user, so an exploited parser
   could still read files such as `.env`, and it has no memory limit. Production should run it in its own
   container without network access.
-- **Stored documents are not encrypted** by the application. Rely on disk encryption for now.
+- **Stored documents are not encrypted** by the application. Rely on disk encryption for now. With
+  `DOCUMENT_STORAGE=database`, anyone who can read the database can read the receipts.
 - **Rate limits live in memory.** They reset on restart and are per process. Run one API process, or
   move them to a shared store. Behind Docker's port mapping, all clients can share one IP.
 - **Forwarded addresses are believed only from the web container** in `docker-compose.yml`. Behind any other
-  proxy, set `--forwarded-allow-ips` to that proxy's address only.
+  proxy, set `--forwarded-allow-ips` to that proxy's address only. `CLIENT_IP_HEADER` is for hosts whose own proxy
+  always overwrites that header; anywhere else it would let clients forge their address.
 - **Lockout can be abused** to lock someone else out for a while. A super admin can unlock the account.
 - **The audit chain cannot show that its newest entries were deleted.** Store `head_hash` elsewhere
   regularly and compare. Anyone holding both the database and `AUDIT_HMAC_KEY` can rebuild the chain.
@@ -76,7 +78,8 @@ Covers what is implemented now.
   never does this; without a mail server it sends nothing.
 - Two refreshes at once with the same cookie look like token theft and end the session. The website
   prevents this with a lock shared between tabs; other API clients must do the same.
-- The CSP is a meta tag, which cannot set `frame-ancestors`. `frontend/nginx.conf` sends that rule and
+- The CSP is a meta tag, which cannot set `frame-ancestors`. `frontend/nginx.conf`, and the API when it serves
+  the website, send that rule and
   `X-Frame-Options: DENY` as headers; any other web server must do the same.
 - **The Docker setup uses HTTP** and listens only on this computer. A real deployment needs HTTPS in front,
   `APP_ENV=production` and `COOKIE_SECURE=true`.

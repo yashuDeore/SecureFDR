@@ -29,12 +29,16 @@ USERS = [
 
 
 def seed() -> int:
-    if settings.is_production:
+    if settings.is_production and not settings.demo_mode:
         print("Refusing to create demo accounts in production.")
         return 1
     if not settings.seed_password:
         print("Set SEED_PASSWORD in .env first.")
         return 1
+    for email, *_ in USERS:
+        if problem := policy_problem(settings.seed_password.get_secret_value(), email):
+            print(f"SEED_PASSWORD: {problem}.")
+            return 1
     with SessionLocal() as db:
         for code, name, state, city in INSTITUTIONS:
             if not db.scalar(select(Institution.id).where(Institution.aicte_code == code)):
@@ -49,7 +53,7 @@ def seed() -> int:
             body = UserCreate(email=email, full_name=name, role=role, institution_id=ids.get(code))
             users.create(db, None, body, settings.seed_password.get_secret_value())
             print(f"  created  {email}  ({role})")
-    print("The demo accounts' password is SEED_PASSWORD in .env.")
+    print("New demo accounts use the password in SEED_PASSWORD.")
     return 0
 
 

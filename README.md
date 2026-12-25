@@ -4,7 +4,7 @@ A web application where colleges submit their fixed deposit receipts (FDRs) as s
 verify, renew and release them. It is built as an application security project: each protection is
 documented with the threat it answers and a test case you can repeat.
 
-**React · FastAPI · PostgreSQL · 294 automated server tests**
+**React · FastAPI · PostgreSQL · 304 automated server tests**
 
 > Portfolio project based on the AICTE problem statement "Streamline of Security Deposit/FDR Portal". It is not
 > affiliated with AICTE or any bank. Every bank check is simulated, and all names and figures shown are invented.
@@ -77,6 +77,10 @@ http://localhost:5173:
 ```
 
 To try an upload, use the fictional receipt `samples/sample-fdr-receipt.pdf`.
+
+## Put a demo online
+
+[Deployment](docs/DEPLOYMENT.md) explains a free setup with Render and Neon.
 
 ## Known limits
 

@@ -6,9 +6,13 @@ import uuid
 from dataclasses import dataclass
 from pathlib import Path
 
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
 from app.core.config import settings
 from app.core.context import clean
 from app.core.errors import ApiError
+from app.models import DocumentFile
 
 ALLOWED = {".pdf": "application/pdf", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg"}
 SCAN_ENGINE = "prototype-pattern-scanner"
@@ -78,22 +82,36 @@ def _path(stored_name: str) -> Path:
     return settings.storage_dir / stored_name
 
 
-def store(data: bytes) -> str:
-    settings.storage_dir.mkdir(parents=True, exist_ok=True)
+def _in_database() -> bool:
+    return settings.document_storage == "database"
+
+
+def store(db: Session, data: bytes) -> str:
     name = uuid.uuid4().hex
+    if _in_database():
+        db.add(DocumentFile(stored_name=name, content=data))
+        return name
+    settings.storage_dir.mkdir(parents=True, exist_ok=True)
     with _path(name).open("xb") as f:
         f.write(data)
     return name
 
 
-def load(stored_name: str, sha256: str) -> bytes | None:
+def load(db: Session, stored_name: str, sha256: str) -> bytes | None:
     """Return the content, or None when it is missing or no longer matches its recorded hash."""
-    try:
-        data = _path(stored_name).read_bytes()
-    except (OSError, ValueError):
-        return None
+    if _in_database():
+        data = db.scalar(select(DocumentFile.content).where(DocumentFile.stored_name == stored_name))
+        if data is None:
+            return None
+    else:
+        try:
+            data = _path(stored_name).read_bytes()
+        except (OSError, ValueError):
+            return None
     return data if hashlib.sha256(data).hexdigest() == sha256 else None
 
 
 def remove(stored_name: str) -> None:
+    if _in_database():  # goes with its document's row, or with the rollback
+        return
     _path(stored_name).unlink(missing_ok=True)
