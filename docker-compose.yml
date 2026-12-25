@@ -1,4 +1,5 @@
-# Local development stack. Run `python backend/scripts/generate_env.py` first.
+# The whole project on one computer. Run `python backend/scripts/generate_env.py` first,
+# then `docker compose up --build` and open http://localhost:5173.
 services:
   db:
     image: postgres:18-alpine
@@ -7,7 +8,8 @@ services:
       POSTGRES_USER: ${DB_USER}
       POSTGRES_PASSWORD: ${DB_PASSWORD:?Run backend/scripts/generate_env.py first}
       POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
-    ports: ["127.0.0.1:${DB_PORT:-5432}:5432"]
+    # No published port: only the API needs it, and it cannot clash with an installed PostgreSQL.
+    networks: [data]
     volumes: ["pgdata:/var/lib/postgresql"]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
@@ -20,22 +22,52 @@ services:
     command: ["alembic", "upgrade", "head"]
     env_file: .env
     environment: { DB_HOST: db, DB_PORT: "5432" }
+    networks: [data]
     depends_on:
       db: { condition: service_healthy }
 
   api:
     build: ./backend
+    # Believes X-Forwarded-For only when it comes from the web container's fixed address.
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-server-header",
+              "--proxy-headers", "--forwarded-allow-ips", "172.30.0.100"]
     env_file: .env
     environment: { DB_HOST: db, DB_PORT: "5432", STORAGE_DIR: /data/storage }
     ports: ["127.0.0.1:8000:8000"]
-    volumes: ["documents:/data/storage"]
+    networks: [web, data]
+    volumes: ["documents:/data/storage", "outbox:/outbox"]
     read_only: true
     tmpfs: ["/tmp"]
     cap_drop: ["ALL"]
     security_opt: ["no-new-privileges:true"]
     depends_on:
       migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  web:
+    build: ./frontend
+    ports: ["127.0.0.1:5173:8080"]
+    networks:
+      web: { ipv4_address: 172.30.0.100 }
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      api: { condition: service_healthy, restart: true }
+
+networks:
+  web:
+    ipam:
+      config: [{ subnet: 172.30.0.0/24 }]
+  data:
+    internal: true
 
 volumes:
   pgdata:
   documents:
+  outbox:

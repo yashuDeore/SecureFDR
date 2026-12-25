@@ -2,6 +2,17 @@
 
 Only results from actual runs are recorded here.
 
+## 26 December 2026, Docker setup
+
+Docker is not installed on the development computer, so **the containers were never built or started**, and
+`nginx.conf` was not loaded by nginx. Checked without Docker:
+
+| Check | Result |
+|---|---|
+| `docker-compose.yml` is valid YAML, and the trusted address is the web container's | Passed |
+| Uvicorn's proxy handling: address taken from the web container, forged header from elsewhere ignored | Passed |
+| `npm ci` and website build from a clean copy of the committed files, on Windows | Success |
+
 ## 25 December 2026, password reset and settings
 
 | Check | Result |

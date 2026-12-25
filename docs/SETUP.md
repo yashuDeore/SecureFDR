@@ -40,15 +40,27 @@ testing locally could dodge the rate limits with a forged header.
 
 ## Run it with Docker
 
-From the project folder:
+**Not tested yet:** the setup is written, but has never been started with Docker.
+
+Docker runs its own copy of the website, server and database. It does not share data with a copy started by
+`start.cmd`, and both use the same addresses, so stop that one first. From the project folder:
 
 ```powershell
 python backend\scripts\generate_env.py
 docker compose up --build
+```
+
+`generate_env.py` keeps an existing `.env`. When everything is running, create the demo accounts from a second terminal:
+
+```powershell
 docker compose exec api python -m app.cli seed
 ```
 
-Docker runs only the API and database so far, and has not been tested yet. If port 5432 is taken, change `DB_PORT` in `.env`.
+Then open http://localhost:5173. Password reset messages are kept inside the container. To read them:
+
+```powershell
+docker compose exec api sh -c "cat /outbox/*"
+```
 
 ## Test
 
