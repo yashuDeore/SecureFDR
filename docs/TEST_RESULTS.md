@@ -2,6 +2,12 @@
 
 Only results from actual runs are recorded here.
 
+## 26 December 2026, audit log in plain words
+
+Only the website changed. The production build succeeded. In the browser (Chromium, sample data), the audit log and
+the security events showed plain names and details, and the tamper check still passed. The server tests were not run
+again.
+
 ## 26 December 2026, two-step sign-in
 
 | Check | Result |
